@@ -40,7 +40,7 @@ Run "npx prisma generate --schema prisma\schema.prisma"
 Pop-Location
 
 # สคริปต์ติดตั้ง/รัน
-foreach ($f in "install.ps1", "uninstall.ps1", "update.ps1", "restore.ps1", "run-server.ps1", "run-backup.ps1", "load-env.ps1", "ip-header.cjs", "init-db.cjs", "backup-db.cjs") {
+foreach ($f in "install.bat", "install.ps1", "uninstall.ps1", "update.ps1", "restore.ps1", "run-server.ps1", "run-backup.ps1", "load-env.ps1", "ip-header.cjs", "init-db.cjs", "backup-db.cjs") {
   Copy-Item "deploy\$f" "$out\$f"
 }
 
