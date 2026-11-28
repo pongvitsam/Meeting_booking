@@ -28,13 +28,13 @@ export default function MonthBoard({
   const close = () => setSelectedId(null);
 
   return (
-    <div className="lg:flex lg:items-start lg:gap-4">
-      <div className="card min-w-0 flex-1 overflow-hidden">
-        <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+    <div className="flex h-full min-h-0 flex-col lg:flex-row lg:gap-4">
+      <div className="card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="grid shrink-0 grid-cols-7 border-b border-slate-200 bg-slate-50">
           {THAI_DAYS_SHORT.map((d, i) => (
             <div
               key={d}
-              className={`py-2.5 text-center text-xs font-semibold tracking-wide sm:text-sm ${
+              className={`py-1.5 text-center text-xs font-semibold sm:py-2 tracking-wide sm:text-sm ${
                 i === 0 ? "text-rose-500" : i === 6 ? "text-indigo-500" : "text-slate-600"
               }`}
             >
@@ -43,8 +43,10 @@ export default function MonthBoard({
           ))}
         </div>
 
+        {/* แถวสัปดาห์แบ่งความสูงที่เหลือเท่า ๆ กัน ให้ปฏิทินพอดีหน้าจอโดยไม่ต้องเลื่อน */}
+        <div className="grid min-h-0 flex-1" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
         {weeks.map((week, wi) => (
-          <div key={wi} className="grid grid-cols-7">
+          <div key={wi} className="grid min-h-0 grid-cols-7">
             {week.map((cell) => {
               const list = byDay[cell.date] ?? [];
               const isToday = cell.date === today;
@@ -52,7 +54,7 @@ export default function MonthBoard({
               return (
                 <div
                   key={cell.date}
-                  className={`group relative min-h-[5.5rem] border-b border-r border-slate-100 p-1 last:border-r-0 sm:min-h-[8rem] sm:p-1.5 ${
+                  className={`cal-cell group relative min-h-0 overflow-hidden border-b border-r border-slate-100 p-0.5 last:border-r-0 sm:p-1.5 ${
                     cell.inMonth ? (isPast ? "bg-slate-50/70" : "bg-white") : "bg-slate-50"
                   } ${isToday ? "bg-indigo-50/50" : ""}`}
                 >
@@ -63,7 +65,7 @@ export default function MonthBoard({
                   />
                   <div className="pointer-events-none relative flex items-center justify-between">
                     <span
-                      className={`grid h-7 w-7 place-items-center rounded-full text-sm font-semibold ${
+                      className={`grid h-6 w-6 place-items-center rounded-full text-xs font-semibold sm:h-7 sm:w-7 sm:text-sm ${
                         isToday
                           ? "bg-indigo-600 text-white shadow"
                           : !cell.inMonth
@@ -77,6 +79,11 @@ export default function MonthBoard({
                     >
                       {cell.day}
                     </span>
+                    {list.length > 0 && (
+                      <span className="rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold leading-5 text-white sm:group-hover:hidden">
+                        {list.length}
+                      </span>
+                    )}
                     {!isPast && canBook && (
                       <Link
                         href={`/book?date=${cell.date}`}
@@ -88,40 +95,28 @@ export default function MonthBoard({
                     )}
                   </div>
 
-                  <div className="pointer-events-none relative mt-1 hidden space-y-1 sm:block">
+                  <div className="pointer-events-none relative mt-0.5 hidden space-y-1 overflow-hidden sm:block">
                     {list.slice(0, MAX_CHIPS).map((b) => (
                       <button
                         key={b.id}
                         type="button"
                         onClick={() => setSelectedId(b.id)}
                         title={`${b.start}–${b.end} ${b.title} (${b.bookerName})`}
-                        className={`pointer-events-auto relative z-10 block w-full truncate rounded-md px-1.5 py-1 text-left text-xs font-medium transition ${CHIP[b.id % CHIP.length]} ${
+                        className={`cal-chip pointer-events-auto relative z-10 w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition ${CHIP[b.id % CHIP.length]} ${
                           selectedId === b.id ? "ring-2 ring-indigo-500" : ""
                         }`}
                       >
                         <span className="font-bold">{b.start}</span> {b.title}
                       </button>
                     ))}
-                    {list.length > MAX_CHIPS && (
-                      <p className="px-1 text-xs font-medium text-slate-500">
-                        +{list.length - MAX_CHIPS} รายการ
-                      </p>
-                    )}
                   </div>
 
-                  {list.length > 0 && (
-                    <Link
-                      href={`/day/${cell.date}`}
-                      className="pointer-events-auto relative z-10 mt-1 inline-block rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white sm:hidden"
-                    >
-                      {list.length}
-                    </Link>
-                  )}
                 </div>
               );
             })}
           </div>
         ))}
+        </div>
       </div>
 
       <BookingDrawer booking={selected} onClose={close} inline />

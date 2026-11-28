@@ -58,12 +58,12 @@ export default async function Home({
   const initialId = Number(sp.b) || undefined;
 
   return (
-    <div className="space-y-4">
+    <div className="flex h-[calc(100dvh-11rem)] min-h-[28rem] sm:h-[calc(100dvh-9.5rem)] flex-col gap-3">
       {sp.cancelled && <p className="alert-ok">ยกเลิกการจองเรียบร้อยแล้ว</p>}
       {sp.created && <p className="alert-ok">จองสำเร็จแล้ว 🎉 คลิกที่การจองในปฏิทินเพื่อดูรายละเอียด แก้ไข หรือยกเลิกได้</p>}
       {sp.updated && <p className="alert-ok">แก้ไขการจองเรียบร้อยแล้ว</p>}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="mr-auto">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             {formatMonthYear(y, m)}
@@ -99,9 +99,11 @@ export default async function Home({
         <Link href="/book" className="btn-primary">+ จองห้องประชุม</Link>
       </div>
 
-      <MonthBoard weeks={weeks} today={today} byDay={byDay} canBook={!!room} initialId={initialId} />
+      <div className="min-h-0 flex-1">
+        <MonthBoard weeks={weeks} today={today} byDay={byDay} canBook={!!room} initialId={initialId} />
+      </div>
 
-      <p className="text-center text-sm text-slate-500">
+      <p className="hidden shrink-0 text-center text-sm text-slate-500 sm:block">
         คลิกรายการจองเพื่อดูรายละเอียด · คลิกวันที่เพื่อดูตารางเวลาและเลือกช่วงเวลาที่ต้องการจอง
       </p>
     </div>

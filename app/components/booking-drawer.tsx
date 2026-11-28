@@ -47,7 +47,7 @@ export default function BookingDrawer({
         aria-label="รายละเอียดการจอง"
         className={`drawer-in fixed top-0 right-0 z-50 flex h-full w-full max-w-md flex-col bg-white shadow-2xl ${
           inline
-            ? "lg:sticky lg:top-20 lg:z-10 lg:h-[calc(100vh-6.5rem)] lg:w-96 lg:max-w-none lg:shrink-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-lg"
+            ? "lg:static lg:z-10 lg:h-full lg:w-96 lg:max-w-none lg:shrink-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-lg"
             : "lg:border-l lg:border-slate-200"
         }`}
       >

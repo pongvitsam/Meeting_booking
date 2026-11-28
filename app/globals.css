@@ -74,3 +74,10 @@ body {
     animation: none;
   }
 }
+
+/* ปฏิทินรายเดือน: แสดงรายการจองเท่าที่ช่องวันที่มีที่ว่างพอ (ไม่ตัดครึ่งรายการ) จำนวนทั้งหมดดูได้จากเลขในช่อง */
+.cal-cell { container-type: size; }
+.cal-chip { display: none; }
+.cal-chip:nth-child(1) { display: block; }
+@container (min-height: 5.6rem) { .cal-chip:nth-child(2) { display: block; } }
+@container (min-height: 7.2rem) { .cal-chip:nth-child(3) { display: block; } }
