@@ -147,14 +147,19 @@ Register-ScheduledTask -TaskName $backupTask -Force `
   -Description "สำรองฐานข้อมูลระบบจองห้องประชุมทุกคืน" | Out-Null
 
 # --- อัปเดตอัตโนมัติจาก GitHub (เลือกเปิดเอง) ---
+# Task นี้ต้องมีเสมอ เพราะปุ่ม "อัปเดตระบบ" ในหน้าแอดมินสั่งงานผ่าน task นี้
+# มี -AutoUpdate = ตั้งเวลารายคืนด้วย / ไม่มี = สร้างแบบไม่มีเวลา (กดปุ่มเอง) และไม่ทับ task เดิมที่ตั้งเวลาไว้
+$uArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$Root\update.ps1`" -Root `"$Root`""
+$uAction = New-ScheduledTaskAction -Execute $ps -Argument $uArgs -WorkingDirectory $Root
+$uSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+$uDesc = "เช็กและติดตั้งเวอร์ชันใหม่ของระบบจองห้องประชุมจาก GitHub"
 if ($AutoUpdate) {
-  $uArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$Root\update.ps1`" -Root `"$Root`""
-  Register-ScheduledTask -TaskName "MeetingBooking-Update" -Force `
-    -Action (New-ScheduledTaskAction -Execute $ps -Argument $uArgs -WorkingDirectory $Root) `
-    -Trigger (New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours($UpdateHour))) -Principal $principal `
-    -Settings (New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)) `
-    -Description "เช็กและติดตั้งเวอร์ชันใหม่ของระบบจองห้องประชุมจาก GitHub" | Out-Null
+  Register-ScheduledTask -TaskName "MeetingBooking-Update" -Force -Action $uAction -Principal $principal -Settings $uSettings `
+    -Trigger (New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours($UpdateHour))) -Description $uDesc | Out-Null
   Write-Host "เปิดอัปเดตอัตโนมัติ: ทุกคืนเวลา ${UpdateHour}:00"
+} elseif (-not (Get-ScheduledTask -TaskName "MeetingBooking-Update" -ErrorAction SilentlyContinue)) {
+  Register-ScheduledTask -TaskName "MeetingBooking-Update" -Force -Action $uAction -Principal $principal -Settings $uSettings `
+    -Description $uDesc | Out-Null
 }
 
 # --- Firewall: เปิดเฉพาะวง LAN ---
