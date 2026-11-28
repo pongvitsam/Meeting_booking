@@ -50,6 +50,8 @@ export default function BookingForm({
   const [end, setEnd] = useState(defaults.end);
   const [loaded, setLoaded] = useState<{ key: string; list: Busy[] } | null>(null);
   const [loadError, setLoadError] = useState(false);
+  // true เมื่อผู้ใช้เลือกเวลาเริ่ม/สิ้นสุดเอง: ช่วงเวลาสำเร็จรูปจะกดไม่ได้จนกว่าจะกดล้าง
+  const [custom, setCustom] = useState(false);
   const fe = state?.fieldErrors ?? {};
   // ถ้าบันทึกไม่สำเร็จ ใช้ค่าที่ผู้ใช้เพิ่งกรอก (React จะรีเซ็ตช่องที่ไม่ได้ควบคุมกลับเป็นค่าเริ่มต้น)
   const val = (k: "title" | "bookerName" | "dept" | "phone") => state?.values?.[k] ?? defaults[k];
@@ -99,6 +101,7 @@ export default function BookingForm({
     }
   }
   function applyPreset(st: string, en: string) {
+    if (custom) return;
     setStart(st);
     setEnd(en);
   }
@@ -193,7 +196,10 @@ export default function BookingForm({
           <select
             name="start"
             value={start}
-            onChange={(e) => changeStart(e.target.value)}
+            onChange={(e) => {
+              setCustom(true);
+              changeStart(e.target.value);
+            }}
             aria-invalid={conflicts.length > 0}
             className={`input ${conflicts.length > 0 ? "!border-red-400 !ring-4 !ring-red-100" : ""}`}
           >
@@ -208,7 +214,10 @@ export default function BookingForm({
           <select
             name="end"
             value={end}
-            onChange={(e) => setEnd(e.target.value)}
+            onChange={(e) => {
+              setCustom(true);
+              setEnd(e.target.value);
+            }}
             aria-invalid={conflicts.length > 0}
             className={`input ${conflicts.length > 0 ? "!border-red-400 !ring-4 !ring-red-100" : ""}`}
           >
@@ -228,8 +237,9 @@ export default function BookingForm({
               key={p.label}
               type="button"
               onClick={() => applyPreset(p.start, p.end)}
-              className={`rounded-xl border px-3.5 py-2 text-left text-sm font-medium transition ${
-                start === p.start && end === p.end
+              disabled={custom}
+              className={`rounded-xl border px-3.5 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white ${
+                !custom && start === p.start && end === p.end
                   ? "border-indigo-600 bg-indigo-600 text-white"
                   : "border-slate-300 bg-white text-slate-700 hover:bg-indigo-50"
               }`}
@@ -239,6 +249,14 @@ export default function BookingForm({
             </button>
           ))}
         </div>
+        {custom && (
+          <p className="mt-2 text-xs text-slate-500">
+            เลือกเวลาเริ่ม/สิ้นสุดเองแล้ว จึงเลือกช่วงเวลาสำเร็จรูปไม่ได้{" "}
+            <button type="button" onClick={() => setCustom(false)} className="font-medium text-indigo-700 underline">
+              ใช้ช่วงเวลาสำเร็จรูปแทน
+            </button>
+          </p>
+        )}
       </div>
 
       <label className="block">
