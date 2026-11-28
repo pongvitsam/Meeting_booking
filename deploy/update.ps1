@@ -90,7 +90,10 @@ try {
     $dlHeaders = @{ "User-Agent" = "meeting-booking-updater" }
     if ($headers["Authorization"]) { $dlHeaders["Authorization"] = $headers["Authorization"]; $dlHeaders["Accept"] = "application/octet-stream"; $zipUrl = $zipAsset.url; $shaUrl = $shaAsset.url } else { $zipUrl = $zipAsset.browser_download_url; $shaUrl = $shaAsset.browser_download_url }
     Invoke-WebRequest -Uri $zipUrl -Headers $dlHeaders -OutFile $zip -TimeoutSec 1800
-    $expected = ((Invoke-WebRequest -Uri $shaUrl -Headers $dlHeaders -UseBasicParsing -TimeoutSec 60).Content -split '\s+')[0].Trim().ToLower()
+    # .sha256 เป็นไฟล์ไบนารีใน GitHub จึงได้ Content เป็น byte[] (ถ้า -split ตรง ๆ จะได้เลข byte แรกแทนค่า hash) ต้องแปลงเป็นข้อความก่อน
+    $shaResp = Invoke-WebRequest -Uri $shaUrl -Headers $dlHeaders -UseBasicParsing -TimeoutSec 60
+    $shaText = if ($shaResp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($shaResp.Content) } else { [string]$shaResp.Content }
+    $expected = (($shaText -replace [string][char]0xFEFF, '').Trim() -split '\s+')[0].ToLower()
     $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) { throw "SHA-256 ของไฟล์ที่ดาวน์โหลดไม่ตรง (คาดหวัง $expected ได้ $actual) ยกเลิกการอัปเกรด" }
 
