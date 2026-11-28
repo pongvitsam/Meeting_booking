@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { bangkokToDate, fmtTime } from "@/lib/time";
+import { bangkokToDate, fmtTime, isValidDateStr } from "@/lib/time";
 import { addDaysYMD } from "@/lib/thai";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   const roomId = Number(url.searchParams.get("roomId"));
   const excludeId = Number(url.searchParams.get("excludeId")) || undefined;
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || !Number.isInteger(roomId)) {
+  if (!isValidDateStr(date) || !Number.isInteger(roomId)) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
 

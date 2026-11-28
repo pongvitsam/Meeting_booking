@@ -17,8 +17,12 @@ export function todayBangkok(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date());
 }
 
+// ตรวจว่าเป็นวันที่ที่มีจริงในปฏิทิน (Date.parse ของ V8 ยอมรับ 2026-02-31 แล้วเลื่อนเป็นมี.ค.)
 export function isValidDateStr(s: string | undefined): s is string {
-  return !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
 export const addDays = addDaysYMD;

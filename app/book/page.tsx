@@ -32,7 +32,7 @@ export default async function BookPage({
           maxDate={addDays(today, MAX_DAYS_AHEAD)}
           defaults={{
             roomId: rooms[0].id,
-            date: isValidDateStr(sp.date) && sp.date >= today ? sp.date : today,
+            date: isValidDateStr(sp.date) && sp.date >= today && sp.date <= addDays(today, MAX_DAYS_AHEAD) ? sp.date : today,
             start: sp.start && timeRe.test(sp.start) ? sp.start : "09:00",
             end: sp.end && timeRe.test(sp.end) ? sp.end : "10:00",
           }}

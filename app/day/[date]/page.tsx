@@ -7,6 +7,7 @@ import {
   CLOSE_HOUR,
   OPEN_HOUR,
   bangkokToDate,
+  isValidDateStr,
   minutesOfDay,
   timeFromMinutes,
   toBangkokParts,
@@ -21,7 +22,7 @@ const ROW_PX = 40;
 
 export default async function DayPage({ params }: { params: Promise<{ date: string }> }) {
   const { date } = await params;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) notFound();
+  if (!isValidDateStr(date)) notFound();
 
   const today = todayBangkok();
   const nowMin = date === today ? minutesOfDay(toBangkokParts(new Date()).time) : -1;

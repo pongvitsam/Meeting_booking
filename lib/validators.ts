@@ -6,6 +6,7 @@ import {
   SLOT_MINUTES,
   addDays,
   bangkokToDate,
+  isValidDateStr,
   todayBangkok,
 } from "./time";
 
@@ -26,6 +27,8 @@ export const bookingSchema = z
     const fail = (message: string, path: string) =>
       ctx.addIssue({ code: "custom", message, path: [path] });
 
+    // new Date("2026-02-31T09:00") ถูกเลื่อนเป็น 3 มี.ค. แทนที่จะ error จึงต้องตรวจว่าเป็นวันที่ที่มีจริงก่อน
+    if (!isValidDateStr(v.date)) return fail("วันที่ไม่ถูกต้อง", "date");
     const startsAt = bangkokToDate(v.date, v.start);
     const endsAt = bangkokToDate(v.date, v.end);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime())) {

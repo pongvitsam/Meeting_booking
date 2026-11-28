@@ -33,6 +33,11 @@ export default function UpdatePanel() {
       if (!res.ok) throw new Error(String(res.status));
       const s = (await res.json()) as Status;
       setSt(s);
+      // เปิดหน้านี้ระหว่างที่กำลังอัปเดตอยู่ (เช่น งานตอน 03:00 หรือคนอื่นกด) ให้ติดตามสถานะต่อจนจบ
+      if (s.running) {
+        fromVersion.current ??= s.current;
+        setPhase((p) => (p === "idle" ? "updating" : p));
+      }
       return s;
     } catch {
       sawDown.current = true; // เว็บกำลังรีสตาร์ท

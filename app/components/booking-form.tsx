@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useState } from "react";
 import type { FormState } from "@/lib/actions";
 import { CLOSE_HOUR, OPEN_HOUR, SLOT_MINUTES, minutesOfDay, timeFromMinutes } from "@/lib/time";
 import { formatThaiDate } from "@/lib/thai";
@@ -107,7 +107,16 @@ export default function BookingForm({
   }
 
   return (
-    <form action={formAction} className="card space-y-6 p-5 sm:p-7">
+    // ส่งฟอร์มเองแทน <form action> เพราะ React จะรีเซ็ตช่องฟอร์มหลังบันทึกไม่สำเร็จ
+    // ทำให้ช่องเวลาที่เลือกไว้ (ตัวเลือก select) เด้งกลับค่าเดิมจนไม่ตรงกับ state ที่ใช้ตรวจเวลาชน
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => formAction(fd));
+      }}
+      className="card space-y-6 p-5 sm:p-7"
+    >
       {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
       {state?.error && <p className="alert-err">{state.error}</p>}
 

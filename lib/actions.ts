@@ -69,6 +69,7 @@ export async function createBookingAction(_: FormState, fd: FormData): Promise<F
 
 export async function updateBookingAction(_: FormState, fd: FormData): Promise<FormState> {
   const id = Number(str(fd, "id"));
+  if (!Number.isInteger(id)) return keep(fd, { error: "ไม่พบการจองนี้" });
   const actor = str(fd, "actorName").trim();
   if (!actor) return keep(fd, { error: "กรุณาระบุชื่อผู้แก้ไข", fieldErrors: { actorName: "กรุณาระบุชื่อผู้แก้ไข" } });
   const parsed = bookingFromForm(fd);
@@ -95,6 +96,7 @@ export async function updateBookingAction(_: FormState, fd: FormData): Promise<F
 // ยกเลิกพร้อมบันทึก log (ถ้าถูกยกเลิกไปแล้วถือว่าสำเร็จ เพื่อไม่ให้หน้าจอค้าง)
 async function cancelWithLog(fd: FormData, actorLabel: (name: string) => string) {
   const id = Number(str(fd, "id"));
+  if (!Number.isInteger(id)) return;
   const actor = str(fd, "actorName").trim();
   const old = await prisma.booking.findUnique({ where: { id } });
   if (old && !old.cancelledAt) await cancelBooking(id, await buildLog("CANCEL", old, actorLabel(actor)));
