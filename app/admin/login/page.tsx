@@ -14,7 +14,8 @@ export default function AdminLogin() {
       {state?.error && <p className="alert-err">{state.error}</p>}
       <label className="block">
         <span className="field-label">รหัสผ่านแอดมิน</span>
-        <input name="password" type="password" required autoFocus className="input" />
+        <input name="password" type="password" required autoFocus className="input" placeholder="ตัวเลข 8 ตัว" />
+        <span className="mt-1.5 block text-xs text-slate-400">รหัสผ่านเป็นตัวเลข 8 ตัวอักษร</span>
       </label>
       <button disabled={pending} className="btn-primary w-full">เข้าสู่ระบบ</button>
     </form>
