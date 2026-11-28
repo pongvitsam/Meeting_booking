@@ -21,15 +21,6 @@ export type BookingDefaults = {
   title?: string;
 };
 
-const DURATIONS = [
-  { label: "30 นาที", min: 30 },
-  { label: "1 ชั่วโมง", min: 60 },
-  { label: "1.5 ชั่วโมง", min: 90 },
-  { label: "2 ชั่วโมง", min: 120 },
-  { label: "3 ชั่วโมง", min: 180 },
-  { label: "4 ชั่วโมง", min: 240 },
-];
-
 // ช่วงเวลาสำเร็จรูป กดแล้วตั้งทั้งเวลาเริ่มและเวลาสิ้นสุดพร้อมกัน
 const PRESETS = [
   { label: "ครึ่งวันเช้า", range: "08:30–12:00", start: "08:30", end: "12:00" },
@@ -74,7 +65,6 @@ export default function BookingForm({
 
   const startMin = minutesOfDay(start);
   const endMin = minutesOfDay(end);
-  const duration = endMin - startMin;
 
   // โหลดช่วงเวลาที่ถูกจองแล้วของวันที่/ห้องที่เลือก ทุกครั้งที่เปลี่ยน
   const key = `${roomId}|${date}`;
@@ -111,9 +101,6 @@ export default function BookingForm({
   function applyPreset(st: string, en: string) {
     setStart(st);
     setEnd(en);
-  }
-  function applyDuration(min: number) {
-    setEnd(timeFromMinutes(Math.min(startMin + min, close)));
   }
 
   return (
@@ -249,26 +236,6 @@ export default function BookingForm({
             >
               {p.label}
               <span className="block text-xs font-normal opacity-80">{p.range} น.</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <span className="field-label">ระยะเวลา</span>
-        <div className="flex flex-wrap gap-2">
-          {DURATIONS.map((d) => (
-            <button
-              key={d.min}
-              type="button"
-              onClick={() => applyDuration(d.min)}
-              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
-                duration === d.min
-                  ? "border-indigo-600 bg-indigo-600 text-white"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-indigo-50"
-              }`}
-            >
-              {d.label}
             </button>
           ))}
         </div>
