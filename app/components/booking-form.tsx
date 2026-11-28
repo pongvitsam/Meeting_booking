@@ -30,6 +30,13 @@ const DURATIONS = [
   { label: "4 ชั่วโมง", min: 240 },
 ];
 
+// ช่วงเวลาสำเร็จรูป กดแล้วตั้งทั้งเวลาเริ่มและเวลาสิ้นสุดพร้อมกัน
+const PRESETS = [
+  { label: "ครึ่งวันเช้า", range: "08:30–12:00", start: "08:30", end: "12:00" },
+  { label: "ครึ่งวันบ่าย", range: "13:00–16:30", start: "13:00", end: "16:30" },
+  { label: "ทั้งวัน", range: "08:30–16:30", start: "08:30", end: "16:30" },
+];
+
 export default function BookingForm({
   action,
   rooms,
@@ -100,6 +107,10 @@ export default function BookingForm({
     if (minutesOfDay(end) <= minutesOfDay(v)) {
       setEnd(timeFromMinutes(Math.min(minutesOfDay(v) + 60, close)));
     }
+  }
+  function applyPreset(st: string, en: string) {
+    setStart(st);
+    setEnd(en);
   }
   function applyDuration(min: number) {
     setEnd(timeFromMinutes(Math.min(startMin + min, close)));
@@ -220,6 +231,27 @@ export default function BookingForm({
           </select>
           {err("end")}
         </label>
+      </div>
+
+      <div>
+        <span className="field-label">ช่วงเวลาสำเร็จรูป</span>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => applyPreset(p.start, p.end)}
+              className={`rounded-xl border px-3.5 py-2 text-left text-sm font-medium transition ${
+                start === p.start && end === p.end
+                  ? "border-indigo-600 bg-indigo-600 text-white"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-indigo-50"
+              }`}
+            >
+              {p.label}
+              <span className="block text-xs font-normal opacity-80">{p.range} น.</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>
