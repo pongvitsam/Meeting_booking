@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-auth";
-import { adminCancelAction } from "@/lib/actions";
+import { cancelBookingAction } from "@/lib/actions";
 import { fmtTime, toBangkokParts } from "@/lib/time";
 import { formatThaiDate } from "@/lib/thai";
 import CancelButton from "../../components/cancel-button";
@@ -48,7 +48,7 @@ export default async function AdminBookings() {
                 <td className="px-4 py-3">{b.dept || "-"}</td>
                 <td className="px-4 py-3">{b.phone || "-"}</td>
                 <td className="px-4 py-3 text-right">
-                  <CancelButton action={adminCancelAction} id={b.id} label="ยกเลิก" />
+                  <CancelButton action={cancelBookingAction} id={b.id} label="ยกเลิก" />
                 </td>
               </tr>
             ))}

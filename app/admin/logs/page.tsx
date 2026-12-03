@@ -23,8 +23,8 @@ export default async function AdminLogs() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">ประวัติการแก้ไข / ยกเลิกการจอง</h1>
-        <p className="text-sm text-slate-500">{logs.length} รายการล่าสุด · ชื่อผู้ดำเนินการเป็นชื่อที่ผู้ใช้กรอกเอง</p>
+        <h1 className="text-2xl font-bold">ประวัติการจอง / แก้ไข / ยกเลิก</h1>
+        <p className="text-sm text-slate-500">{logs.length} รายการล่าสุด · ชื่อกรอกเองพร้อมกองที่ login · IP มาจากการเชื่อมต่อจริง</p>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -34,7 +34,7 @@ export default async function AdminLogs() {
               <th className="px-4 py-3">การกระทำ</th>
               <th className="px-4 py-3">ผู้ดำเนินการ</th>
               <th className="px-4 py-3">การจอง</th>
-              <th className="px-4 py-3">รายละเอียดที่เปลี่ยน</th>
+              <th className="px-4 py-3">รายละเอียด</th>
             </tr>
           </thead>
           <tbody>
@@ -49,15 +49,19 @@ export default async function AdminLogs() {
                   <td className="px-4 py-3">
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        l.action === "CANCEL" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"
+                        l.action === "CANCEL"
+                          ? "bg-red-100 text-red-700"
+                          : l.action === "CREATE"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      {l.action === "CANCEL" ? "ยกเลิก" : "แก้ไข"}
+                      {l.action === "CANCEL" ? "ยกเลิก" : l.action === "CREATE" ? "จอง" : "แก้ไข"}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-medium">{l.actorName}</div>
-                    {l.actorIp && <div className="text-xs text-slate-400">IP {l.actorIp}</div>}
+                    <div className="text-xs text-slate-400">IP {l.actorIp || "ไม่ทราบ"}</div>
                   </td>
                   <td className="px-4 py-3">
                     <Link className="font-medium text-indigo-700 hover:underline" href={`/booking/${l.bookingId}`}>
@@ -67,6 +71,8 @@ export default async function AdminLogs() {
                   <td className="px-4 py-3">
                     {l.action === "CANCEL" ? (
                       <span className="text-slate-500">ยกเลิกการจองทั้งรายการ</span>
+                    ) : l.action === "CREATE" ? (
+                      <span className="text-slate-500">จองใหม่</span>
                     ) : (
                       <ul className="space-y-0.5">
                         {changes.map((c) => (

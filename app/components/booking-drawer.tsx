@@ -76,11 +76,17 @@ export default function BookingDrawer({
         </dl>
 
         <div className="space-y-3 border-t border-slate-200 bg-slate-50 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href={`/booking/${booking.id}/edit`} className="btn-secondary">แก้ไขการจอง</Link>
-            <CancelButton action={cancelBookingAction} id={booking.id} />
-          </div>
-          <p className="text-xs text-slate-500">ทุกคนแก้ไข/ยกเลิกได้ โดยระบบจะบันทึกชื่อผู้ดำเนินการให้แอดมินตรวจสอบ</p>
+          {booking.canEdit ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/booking/${booking.id}/edit`} className="btn-secondary">แก้ไขการจอง</Link>
+                <CancelButton action={cancelBookingAction} id={booking.id} />
+              </div>
+              <p className="text-xs text-slate-500">ระบบจะบันทึกชื่อผู้ดำเนินการและ IP ให้แอดมินตรวจสอบ</p>
+            </>
+          ) : (
+            <p className="text-xs text-slate-500">แก้ไข/ยกเลิกได้เฉพาะการจองของกองตัวเอง</p>
+          )}
         </div>
       </aside>
     </>

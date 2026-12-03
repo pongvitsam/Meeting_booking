@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { getOwnedIds } from "@/lib/ownership";
+import { getSession } from "@/lib/user-auth";
 import { cancelBookingAction } from "@/lib/actions";
 import { fmtTime, toBangkokParts } from "@/lib/time";
 import { formatThaiDate } from "@/lib/thai";
@@ -9,20 +9,25 @@ import CancelButton from "../components/cancel-button";
 export const dynamic = "force-dynamic";
 
 export default async function MyBookings() {
-  const ids = await getOwnedIds();
-  const bookings = ids.length
+  const session = await getSession();
+  const bookings = session
     ? await prisma.booking.findMany({
-        where: { id: { in: ids }, cancelledAt: null, endsAt: { gte: new Date() } },
+        where: {
+          cancelledAt: null,
+          endsAt: { gte: new Date() },
+          ...(session.role === "division" ? { divisionId: session.divisionId } : {}),
+        },
         include: { room: true },
         orderBy: { startsAt: "asc" },
+        take: 200,
       })
     : [];
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">การจองของฉัน</h1>
-        <p className="text-sm text-slate-500">แสดงการจองที่ทำจากเบราว์เซอร์นี้ และยังไม่ถึงเวลา</p>
+        <h1 className="text-2xl font-bold">{session?.role === "division" ? `การจองของ${session.divisionName}` : "การจองที่กำลังจะมาถึง"}</h1>
+        <p className="text-sm text-slate-500">แสดงการจองของกองคุณที่ยังไม่ถึงเวลา (ทุกเครื่องที่ login กองเดียวกันเห็นรายการเดียวกัน)</p>
       </div>
       {bookings.length === 0 ? (
         <div className="card p-10 text-center">

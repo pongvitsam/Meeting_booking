@@ -13,6 +13,7 @@ export type BookingDTO = {
   bookerName: string;
   dept: string;
   phone: string;
+  canEdit: boolean; // ผู้ใช้ปัจจุบันแก้ไข/ยกเลิกได้ (แอดมิน หรือการจองของกองตัวเอง)
 };
 
 type BookingRow = {
@@ -23,9 +24,10 @@ type BookingRow = {
   bookerName: string;
   dept: string;
   phone: string;
+  divisionId: number | null;
 };
 
-export function toBookingDTO(b: BookingRow, roomName: string): BookingDTO {
+export function toBookingDTO(b: BookingRow, roomName: string, canEdit: boolean): BookingDTO {
   const { date } = toBangkokParts(b.startsAt);
   return {
     id: b.id,
@@ -38,5 +40,6 @@ export function toBookingDTO(b: BookingRow, roomName: string): BookingDTO {
     bookerName: b.bookerName,
     dept: b.dept,
     phone: b.phone,
+    canEdit,
   };
 }

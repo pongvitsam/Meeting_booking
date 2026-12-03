@@ -19,12 +19,13 @@ async function main() {
     phone: "",
     title: "concurrency-test",
   };
-  const results = await Promise.allSettled(Array.from({ length: 10 }, () => createBooking(input)));
+  const results = await Promise.allSettled(Array.from({ length: 10 }, () => createBooking(input, null, { actorName: "test", actorIp: "" })));
   const ok = results.filter((r) => r.status === "fulfilled").length;
   const overlap = results.filter(
     (r) => r.status === "rejected" && r.reason instanceof OverlapError,
   ).length;
   console.log({ ok, overlap, other: 10 - ok - overlap });
+  await prisma.bookingLog.deleteMany({ where: { bookingTitle: "concurrency-test" } });
   await prisma.booking.deleteMany({ where: { title: "concurrency-test" } });
   await prisma.$disconnect();
   if (ok !== 1) process.exit(1);

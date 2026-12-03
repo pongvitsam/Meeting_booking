@@ -5,7 +5,8 @@ import { timingSafeEqual } from "node:crypto";
 import { sessionKey } from "./session-key";
 
 const COOKIE = "mb_admin";
-const MAX_AGE = 60 * 60 * 8; // 8 ชั่วโมง
+const SHORT_AGE = 60 * 60 * 12; // ไม่ติ๊กจดจำ: 12 ชั่วโมง (cookie หายเมื่อปิดเบราว์เซอร์)
+export const REMEMBER_AGE = 60 * 60 * 24 * 365; // ติ๊กจดจำ: 1 ปี
 
 export function checkAdminPassword(input: string): boolean {
   const expected = process.env.ADMIN_PASSWORD;
@@ -15,16 +16,17 @@ export function checkAdminPassword(input: string): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function createAdminSession() {
+export async function createAdminSession(remember = false) {
+  const age = remember ? REMEMBER_AGE : SHORT_AGE;
   const token = await new SignJWT({ role: "admin" })
     .setProtectedHeader({ alg: "HS256" })
-    .setExpirationTime(`${MAX_AGE}s`)
+    .setExpirationTime(`${age}s`)
     .sign(sessionKey());
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: MAX_AGE,
+    ...(remember ? { maxAge: age } : {}),
   });
 }
 

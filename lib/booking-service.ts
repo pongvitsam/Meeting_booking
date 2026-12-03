@@ -29,7 +29,8 @@ async function assertRoom(roomId: number) {
   if (!room || !room.active) throw new Error("ไม่พบห้องหรือห้องปิดใช้งาน");
 }
 
-export async function createBooking(input: BookingInput) {
+// log = บันทึกการจอง (พร้อม IP) เขียนในธุรกรรมเดียวกับการสร้างการจอง
+export async function createBooking(input: BookingInput, divisionId: number | null, log: { actorName: string; actorIp: string }) {
   await assertRoom(input.roomId);
   const startsAt = bangkokToDate(input.date, input.start);
   const endsAt = bangkokToDate(input.date, input.end);
@@ -43,6 +44,10 @@ export async function createBooking(input: BookingInput) {
         title: input.title,
         startsAt,
         endsAt,
+        divisionId,
+        logs: {
+          create: { action: "CREATE", actorName: log.actorName, actorIp: log.actorIp, bookingTitle: input.title, changes: "[]" },
+        },
       },
     });
   } catch (e) {

@@ -81,3 +81,21 @@ body {
 .cal-chip:nth-child(1) { display: block; }
 @container (min-height: 5.6rem) { .cal-chip:nth-child(2) { display: block; } }
 @container (min-height: 7.2rem) { .cal-chip:nth-child(3) { display: block; } }
+
+.login-bg {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(167, 139, 250, 0.45), transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(236, 72, 153, 0.25), transparent 45%),
+    linear-gradient(135deg, #3730a3 0%, #5b21b6 55%, #6d28d9 100%);
+}
+
+@keyframes login-pop {
+  from { transform: translateY(12px) scale(0.98); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.login-card { animation: login-pop 0.35s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-card { animation: none; }
+}

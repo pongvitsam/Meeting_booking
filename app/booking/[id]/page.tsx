@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { canModify, getSession } from "@/lib/user-auth";
 import { cancelBookingAction } from "@/lib/actions";
 import { fmtTime, toBangkokParts } from "@/lib/time";
 import { formatThaiDate } from "@/lib/thai";
@@ -21,6 +22,7 @@ export default async function BookingPage({
   if (!Number.isInteger(n)) notFound();
   const b = await prisma.booking.findUnique({ where: { id: n }, include: { room: true } });
   if (!b) notFound();
+  const editable = canModify(await getSession(), b);
   const { date } = toBangkokParts(b.startsAt);
   const day = date.slice(0, 7);
 
@@ -51,7 +53,7 @@ export default async function BookingPage({
         </dl>
       </div>
 
-      {!b.cancelledAt && (
+      {!b.cancelledAt && editable && (
         <div className="card flex flex-wrap items-center gap-3 p-4">
           <Link href={`/booking/${b.id}/edit`} className="btn-secondary">แก้ไขการจอง</Link>
           <CancelButton action={cancelBookingAction} id={b.id} />

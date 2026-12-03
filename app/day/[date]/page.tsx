@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { canModify, getSession } from "@/lib/user-auth";
 import { toBookingDTO } from "@/lib/booking-dto";
 import DayBlocks, { type DayBlock } from "../../components/day-blocks";
 import {
@@ -26,6 +27,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
 
   const today = todayBangkok();
   const nowMin = date === today ? minutesOfDay(toBangkokParts(new Date()).time) : -1;
+  const session = await getSession();
   const room = await prisma.room.findFirst({ where: { active: true }, orderBy: { id: "asc" } });
   const bookings = room
     ? await prisma.booking.findMany({
@@ -51,7 +53,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
     const e0 = Math.min(close, eParts.date > date ? close : minutesOfDay(eParts.time));
     if (e0 <= s0) continue;
     blocks.push({
-      booking: toBookingDTO(b, room!.name),
+      booking: toBookingDTO(b, room!.name, canModify(session, b)),
       top: ((s0 - open) / SLOT) * ROW_PX + 2,
       height: ((e0 - s0) / SLOT) * ROW_PX - 4,
     });

@@ -18,7 +18,7 @@ type Row = {
 
 // IP ของผู้ใช้: x-client-ip ถูกตั้งทับโดย deploy/ip-header.cjs จาก socket จริง (ปลอมไม่ได้)
 // ถ้าไม่มี (เช่น dev) ใช้ค่าสุดท้ายใน x-forwarded-for ซึ่งเป็นค่าที่ proxy (IIS/ARR) ต่อท้ายให้
-async function clientIp() {
+export async function clientIp() {
   const h = await headers();
   const direct = h.get("x-client-ip");
   const fwd = h.get("x-forwarded-for")?.split(",").pop();
@@ -42,7 +42,7 @@ export function diffBooking(old: Row, next: BookingInput): Change[] {
 
 // ข้อมูลแถว log (เขียนพร้อมการเปลี่ยนแปลงในธุรกรรมเดียวกัน ดู booking-service)
 export type LogData = {
-  action: "EDIT" | "CANCEL";
+  action: "CREATE" | "EDIT" | "CANCEL";
   bookingTitle: string;
   actorName: string;
   actorIp: string;
@@ -50,7 +50,7 @@ export type LogData = {
 };
 
 export async function buildLog(
-  action: "EDIT" | "CANCEL",
+  action: "CREATE" | "EDIT" | "CANCEL",
   booking: { title: string },
   actorName: string,
   changes: Change[] = [],

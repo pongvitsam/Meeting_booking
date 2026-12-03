@@ -35,6 +35,7 @@ export default function BookingForm({
   submitLabel,
   minDate,
   maxDate,
+  lockedDept,
 }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
   rooms: Room[];
@@ -42,6 +43,8 @@ export default function BookingForm({
   submitLabel: string;
   minDate: string;
   maxDate: string;
+  // กองที่ login: แผนกถูกล็อกเป็นชื่อกอง แก้ไม่ได้ (เซิร์ฟเวอร์บังคับซ้ำอีกชั้น)
+  lockedDept?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const [roomId, setRoomId] = useState(defaults.roomId ?? rooms[0]?.id);
@@ -283,7 +286,11 @@ export default function BookingForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="field-label">แผนก</span>
-          <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น ฝ่ายบัญชี" className="input" />
+          {lockedDept ? (
+            <input name="dept" value={lockedDept} readOnly className="input bg-slate-100 text-slate-600" />
+          ) : (
+            <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น ฝ่ายบัญชี" className="input" />
+          )}
         </label>
         <label className="block">
           <span className="field-label">เบอร์ต่อ / เบอร์โทร</span>

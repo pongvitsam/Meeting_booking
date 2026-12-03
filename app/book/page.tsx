@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/user-auth";
 import { createBookingAction } from "@/lib/actions";
 import { MAX_DAYS_AHEAD, addDays, isValidDateStr, todayBangkok } from "@/lib/time";
 import BookingForm from "../components/booking-form";
@@ -15,6 +16,8 @@ export default async function BookPage({
   const sp = await searchParams;
   const rooms = await prisma.room.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const today = todayBangkok();
+  const session = await getSession();
+  const lockedDept = session?.role === "division" ? session.divisionName : undefined;
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -35,7 +38,9 @@ export default async function BookPage({
             date: isValidDateStr(sp.date) && sp.date >= today && sp.date <= addDays(today, MAX_DAYS_AHEAD) ? sp.date : today,
             start: sp.start && timeRe.test(sp.start) ? sp.start : "09:00",
             end: sp.end && timeRe.test(sp.end) ? sp.end : "10:00",
+            dept: lockedDept,
           }}
+          lockedDept={lockedDept}
           submitLabel="ยืนยันการจอง"
         />
       )}

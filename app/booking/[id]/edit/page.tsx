@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { canModify, getSession } from "@/lib/user-auth";
+import Link from "next/link";
 import { updateBookingAction } from "@/lib/actions";
 import { MAX_DAYS_AHEAD, addDays, toBangkokParts, todayBangkok } from "@/lib/time";
 import BookingForm from "../../../components/booking-form";
@@ -11,6 +13,15 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
   if (!Number.isInteger(n)) notFound();
   const b = await prisma.booking.findUnique({ where: { id: n } });
   if (!b || b.cancelledAt) notFound();
+  if (!canModify(await getSession(), b)) {
+    return (
+      <div className="card mx-auto max-w-md space-y-3 p-8 text-center">
+        <p className="font-semibold">แก้ไขได้เฉพาะการจองของกองตัวเอง</p>
+        <Link href={`/booking/${b.id}`} className="btn-secondary">กลับไปดูรายละเอียด</Link>
+      </div>
+    );
+  }
+  const session = await getSession();
   const rooms = await prisma.room.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const s = toBangkokParts(b.startsAt);
   const e = toBangkokParts(b.endsAt);
@@ -31,10 +42,11 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
           start: s.time,
           end: e.time,
           bookerName: b.bookerName,
-          dept: b.dept,
+          dept: session?.role === "division" ? session.divisionName : b.dept,
           phone: b.phone,
           title: b.title,
         }}
+        lockedDept={session?.role === "division" ? session.divisionName : undefined}
         submitLabel="บันทึกการแก้ไข"
       />
     </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { canModify, getSession } from "@/lib/user-auth";
 import { toBookingDTO, type BookingDTO } from "@/lib/booking-dto";
 import { bangkokToDate, toBangkokParts, todayBangkok } from "@/lib/time";
 import {
@@ -31,6 +32,7 @@ export default async function Home({
   const gridStart = weeks[0][0].date;
   const gridEnd = weeks[weeks.length - 1][6].date;
 
+  const session = await getSession();
   const room = await prisma.room.findFirst({ where: { active: true }, orderBy: { id: "asc" } });
   const bookings = room
     ? await prisma.booking.findMany({
@@ -45,7 +47,7 @@ export default async function Home({
 
   const byDay: Record<string, BookingDTO[]> = {};
   for (const b of bookings) {
-    const dto = toBookingDTO(b, room!.name);
+    const dto = toBookingDTO(b, room!.name, canModify(session, b));
     (byDay[dto.date] ??= []).push(dto);
   }
 

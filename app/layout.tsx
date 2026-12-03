@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Noto_Sans_Thai } from "next/font/google";
 import Link from "next/link";
-import { isAdmin } from "@/lib/admin-auth";
-import { adminLogoutAction } from "@/lib/actions";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/user-auth";
+import { logoutAction } from "@/lib/actions";
 import "./globals.css";
 
 const font = Noto_Sans_Thai({ subsets: ["thai", "latin"], display: "swap" });
@@ -16,7 +18,18 @@ const navLink =
   "rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-100 transition hover:bg-white/15 hover:text-white";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const admin = await isAdmin();
+  const session = await getSession();
+  const path = (await headers()).get("x-pathname") ?? "";
+  // หน้า login ไม่แสดงแถบเมนู (proxy.ts ตรวจลายเซ็น cookie แล้ว ตรงนี้ตรวจกับฐานข้อมูล เช่น กองถูกลบไปแล้ว)
+  if (!session && path !== "/login") redirect("/login");
+  if (!session) {
+    return (
+      <html lang="th">
+        <body className={`${font.className} min-h-screen antialiased`}>{children}</body>
+      </html>
+    );
+  }
+  const admin = session.role === "admin";
   return (
     <html lang="th">
       <body className={`${font.className} min-h-screen antialiased`}>
@@ -27,21 +40,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               จองห้องประชุม
             </Link>
             <Link href="/" className={navLink}>ปฏิทิน</Link>
-            <Link href="/my" className={navLink}>การจองของฉัน</Link>
+            <Link href="/my" className={navLink}>{admin ? "การจองที่กำลังจะมาถึง" : "การจองของกอง"}</Link>
             <span className="flex-1" />
             {admin ? (
               <>
                 <Link href="/admin/bookings" className={navLink}>การจองทั้งหมด</Link>
-                <Link href="/admin/logs" className={navLink}>ประวัติการแก้ไข</Link>
+                <Link href="/admin/logs" className={navLink}>ประวัติการจอง/แก้ไข</Link>
+                <Link href="/admin/divisions" className={navLink}>จัดการกอง</Link>
                 <Link href="/admin/rooms" className={navLink}>ตั้งค่าห้อง</Link>
+                <Link href="/admin/cleanup" className={navLink}>ลบข้อมูล</Link>
                 <Link href="/admin/update" className={navLink}>อัปเดตระบบ</Link>
-                <form action={adminLogoutAction}>
-                  <button className={navLink}>ออกจากระบบแอดมิน</button>
-                </form>
               </>
-            ) : (
-              <Link href="/admin/login" className={navLink}>แอดมิน</Link>
-            )}
+            ) : null}
+            <span className="ml-2 hidden rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white sm:inline">
+              {admin ? "แอดมิน" : session.divisionName}
+            </span>
+            <form action={logoutAction}>
+              <button className={navLink}>ออกจากระบบ</button>
+            </form>
             <Link
               href="/book"
               className="ml-1 rounded-lg bg-white px-3.5 py-1.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50"

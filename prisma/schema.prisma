@@ -31,18 +31,35 @@ model Booking {
   cancelledAt DateTime? @map("cancelled_at")
   createdAt   DateTime  @default(now()) @map("created_at")
 
+  divisionId  Int?      @map("division_id")
+  division    Division? @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+
   logs        BookingLog[]
 
   @@index([roomId, startsAt])
+  @@index([divisionId])
   @@map("bookings")
 }
 
-// บันทึกการแก้ไข/ยกเลิก (ให้แอดมินตรวจสอบย้อนหลัง)
+// กอง (บัญชีผู้ใช้ 1 รหัสผ่านต่อกอง) แอดมินเป็นผู้เพิ่ม/ลบ
+model Division {
+  id           Int       @id @default(autoincrement())
+  name         String    @unique
+  passwordHash String    @map("password_hash")
+  // เพิ่มเมื่อเปลี่ยนรหัสผ่าน เพื่อให้ session เดิมของกองนั้นหมดอายุ
+  tokenVersion Int       @default(0) @map("token_version")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  bookings     Booking[]
+
+  @@map("divisions")
+}
+
+// บันทึกการจอง/แก้ไข/ยกเลิก (ให้แอดมินตรวจสอบย้อนหลัง)
 model BookingLog {
   id           Int      @id @default(autoincrement())
   bookingId    Int      @map("booking_id")
   booking      Booking  @relation(fields: [bookingId], references: [id])
-  action       String // EDIT | CANCEL
+  action       String // CREATE | EDIT | CANCEL
   actorName    String   @map("actor_name")
   actorIp      String   @default("") @map("actor_ip")
   bookingTitle String   @map("booking_title")

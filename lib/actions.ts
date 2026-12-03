@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "./db";
 import { OverlapError, cancelBooking, createBooking, updateBooking } from "./booking-service";
@@ -12,11 +13,15 @@ import {
   destroyAdminSession,
   isAdmin,
 } from "./admin-auth";
-import { addOwned } from "./ownership";
-import { buildLog, diffBooking } from "./booking-log";
+import { buildLog, clientIp, diffBooking } from "./booking-log";
+import { canModify, createDivisionSession, destroyDivisionSession, getSession, type Session } from "./user-auth";
+import { hashPassword, verifyPassword } from "./password";
+import { loginFailed, loginLocked, loginSucceeded } from "./rate-limit";
+import { backupBeforeDelete } from "./db-backup";
+import { cleanupRange } from "./cleanup";
 
 export type FormState =
-  | { error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> }
+  | { ok?: string; error?: string; fieldErrors?: Record<string, string>; values?: Record<string, string> }
   | undefined;
 
 function str(fd: FormData, k: string) {
@@ -49,33 +54,57 @@ function zodState(error: { issues: { path: PropertyKey[]; message: string }[] })
   return { error: Object.values(fieldErrors)[0], fieldErrors };
 }
 
-export async function createBookingAction(_: FormState, fd: FormData): Promise<FormState> {
+// ชื่อผู้ดำเนินการใน log: ชื่อที่กรอก + กองที่ login / แอดมิน
+function actorLabel(session: Session, name: string) {
+  const n = name.trim();
+  if (session.role === "admin") return n ? `แอดมิน (${n})` : "แอดมิน";
+  return n ? `${n} (${session.divisionName})` : session.divisionName;
+}
+
+// กองที่ login ใช้ชื่อกองเป็นแผนกเสมอ (ไม่ให้กรอกเป็นกองอื่น) ส่วนแอดมินกรอกเองได้
+function withDept(session: Session, fd: FormData) {
   const parsed = bookingFromForm(fd);
+  if (!parsed.success) return parsed;
+  if (session.role === "division") parsed.data.dept = session.divisionName;
+  return parsed;
+}
+
+export async function createBookingAction(_: FormState, fd: FormData): Promise<FormState> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const parsed = withDept(session, fd);
   if (!parsed.success) return keep(fd, zodState(parsed.error));
   if (isInPast(parsed.data.date, parsed.data.start)) {
     return keep(fd, { error: "ห้ามจองย้อนหลัง", fieldErrors: { start: "ห้ามจองย้อนหลัง" } });
   }
   let id: number;
   try {
-    id = (await createBooking(parsed.data)).id;
+    id = (
+      await createBooking(parsed.data, session.role === "division" ? session.divisionId : null, {
+        actorName: actorLabel(session, parsed.data.bookerName),
+        actorIp: await clientIp(),
+      })
+    ).id;
   } catch (e) {
     if (e instanceof OverlapError) return keep(fd, { error: e.message });
     return keep(fd, { error: e instanceof Error ? e.message : "เกิดข้อผิดพลาด" });
   }
-  await addOwned(id);
   revalidatePath("/", "layout");
   redirect(`/?m=${parsed.data.date.slice(0, 7)}&b=${id}&created=1`);
 }
 
 export async function updateBookingAction(_: FormState, fd: FormData): Promise<FormState> {
+  const session = await getSession();
+  if (!session) redirect("/login");
   const id = Number(str(fd, "id"));
   if (!Number.isInteger(id)) return keep(fd, { error: "ไม่พบการจองนี้" });
   const actor = str(fd, "actorName").trim();
   if (!actor) return keep(fd, { error: "กรุณาระบุชื่อผู้แก้ไข", fieldErrors: { actorName: "กรุณาระบุชื่อผู้แก้ไข" } });
-  const parsed = bookingFromForm(fd);
+  const parsed = withDept(session, fd);
   if (!parsed.success) return keep(fd, zodState(parsed.error));
   const old = await prisma.booking.findUnique({ where: { id } });
   if (!old || old.cancelledAt) return keep(fd, { error: "ไม่พบการจองนี้ (อาจถูกยกเลิกไปแล้ว)" });
+  if (!canModify(session, old)) return keep(fd, { error: "แก้ไขได้เฉพาะการจองของกองตัวเอง" });
   // แก้รายละเอียดการจองที่เริ่มไปแล้วได้ ถ้าไม่ได้เปลี่ยนวัน/เวลาเริ่ม แต่จะย้ายไปเวลาที่ผ่านมาแล้วไม่ได้
   const was = toBangkokParts(old.startsAt);
   const moved = parsed.data.date !== was.date || parsed.data.start !== was.time;
@@ -84,7 +113,7 @@ export async function updateBookingAction(_: FormState, fd: FormData): Promise<F
   }
   try {
     const changes = diffBooking(old, parsed.data);
-    await updateBooking(id, parsed.data, changes.length ? await buildLog("EDIT", old, actor, changes) : undefined);
+    await updateBooking(id, parsed.data, changes.length ? await buildLog("EDIT", old, actorLabel(session, actor), changes) : undefined);
   } catch (e) {
     if (e instanceof OverlapError) return keep(fd, { error: e.message });
     return keep(fd, { error: e instanceof Error ? e.message : "เกิดข้อผิดพลาด" });
@@ -94,32 +123,56 @@ export async function updateBookingAction(_: FormState, fd: FormData): Promise<F
 }
 
 // ยกเลิกพร้อมบันทึก log (ถ้าถูกยกเลิกไปแล้วถือว่าสำเร็จ เพื่อไม่ให้หน้าจอค้าง)
-async function cancelWithLog(fd: FormData, actorLabel: (name: string) => string) {
-  const id = Number(str(fd, "id"));
-  if (!Number.isInteger(id)) return;
-  const actor = str(fd, "actorName").trim();
-  const old = await prisma.booking.findUnique({ where: { id } });
-  if (old && !old.cancelledAt) await cancelBooking(id, await buildLog("CANCEL", old, actorLabel(actor)));
-  revalidatePath("/", "layout");
-}
-
 export async function cancelBookingAction(fd: FormData) {
-  if (!str(fd, "actorName").trim()) return;
-  await cancelWithLog(fd, (n) => n);
+  const session = await getSession();
+  if (!session) redirect("/login");
+  const id = Number(str(fd, "id"));
+  const actor = str(fd, "actorName").trim();
+  if (!Number.isInteger(id) || !actor) return;
+  const old = await prisma.booking.findUnique({ where: { id } });
+  if (!old || !canModify(session, old)) return;
+  if (!old.cancelledAt) await cancelBooking(id, await buildLog("CANCEL", old, actorLabel(session, actor)));
+  revalidatePath("/", "layout");
   redirect("/?cancelled=1");
 }
 
 // ---------- แอดมิน ----------
 
-export async function adminLoginAction(_: FormState, fd: FormData): Promise<FormState> {
-  if (!checkAdminPassword(str(fd, "password"))) return { error: "รหัสผ่านไม่ถูกต้อง" };
-  await createAdminSession();
-  redirect("/admin/bookings");
+const BAD_LOGIN = "กองหรือรหัสผ่านไม่ถูกต้อง";
+
+// หน้า login เดียวของทั้งระบบ: เลือกกอง (หรือ "แอดมิน") + รหัสผ่าน
+export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
+  const who = str(fd, "who");
+  const password = str(fd, "password");
+  const remember = str(fd, "remember") === "on";
+  const ip = await clientIp();
+  if (loginLocked(ip)) return { error: "ใส่รหัสผิดหลายครั้ง กรุณารอ 10 นาทีแล้วลองใหม่" };
+
+  if (who === "admin") {
+    if (!checkAdminPassword(password)) {
+      loginFailed(ip);
+      return { error: BAD_LOGIN };
+    }
+    await destroyDivisionSession();
+    await createAdminSession(remember);
+  } else {
+    const id = Number(who);
+    const div = Number.isInteger(id) ? await prisma.division.findUnique({ where: { id } }) : null;
+    if (!div || !verifyPassword(password, div.passwordHash)) {
+      loginFailed(ip);
+      return { error: BAD_LOGIN };
+    }
+    await destroyAdminSession();
+    await createDivisionSession(div, remember);
+  }
+  loginSucceeded(ip);
+  redirect("/");
 }
 
-export async function adminLogoutAction() {
+export async function logoutAction() {
   await destroyAdminSession();
-  redirect("/");
+  await destroyDivisionSession();
+  redirect("/login");
 }
 
 export async function saveRoomAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -149,7 +202,77 @@ export async function toggleRoomAction(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function adminCancelAction(fd: FormData) {
+// ---------- แอดมิน: จัดการกอง ----------
+
+const divisionSchema = z.object({
+  name: z.string().trim().min(1, "กรอกชื่อกอง").max(100),
+  password: z.string().min(4, "รหัสผ่านอย่างน้อย 4 ตัวอักษร").max(100),
+});
+
+export async function addDivisionAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
+  const parsed = divisionSchema.safeParse({ name: str(fd, "name"), password: str(fd, "password") });
+  if (!parsed.success) return zodState(parsed.error);
+  try {
+    await prisma.division.create({ data: { name: parsed.data.name, passwordHash: hashPassword(parsed.data.password) } });
+  } catch {
+    return { error: "เพิ่มไม่สำเร็จ (ชื่อกองอาจซ้ำ)" };
+  }
+  revalidatePath("/admin/divisions");
+  return { ok: `เพิ่มกอง "${parsed.data.name}" แล้ว` };
+}
+
+export async function resetDivisionPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
+  const id = Number(str(fd, "id"));
+  const parsed = divisionSchema.shape.password.safeParse(str(fd, "password"));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    // tokenVersion เพิ่มขึ้น: ทุกเครื่องของกองนั้นที่ login ค้างไว้จะถูกให้ login ใหม่
+    await prisma.division.update({
+      where: { id },
+      data: { passwordHash: hashPassword(parsed.data), tokenVersion: { increment: 1 } },
+    });
+  } catch {
+    return { error: "ไม่พบกองนี้" };
+  }
+  revalidatePath("/admin/divisions");
+  return { ok: "เปลี่ยนรหัสผ่านแล้ว" };
+}
+
+export async function deleteDivisionAction(fd: FormData) {
   if (!(await isAdmin())) return;
-  await cancelWithLog(fd, (n) => (n ? `แอดมิน (${n})` : "แอดมิน"));
+  const id = Number(str(fd, "id"));
+  if (Number.isInteger(id)) await prisma.division.deleteMany({ where: { id } });
+  revalidatePath("/admin/divisions");
+}
+
+// ---------- แอดมิน: ลบข้อมูลย้อนหลัง ----------
+
+export type CleanupState = { error?: string; ok?: string } | undefined;
+
+// ลบการจอง + log ของช่วงที่เลือกถาวร (สำรองฐานข้อมูลก่อนเสมอ ถ้าสำรองไม่สำเร็จจะไม่ลบ)
+export async function cleanupAction(_: CleanupState, fd: FormData): Promise<CleanupState> {
+  if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
+  const mode = str(fd, "mode");
+  const range = cleanupRange(mode, str(fd, "month"), str(fd, "year"));
+  if (!range) return { error: "เลือกช่วงเวลาที่จะลบให้ครบ" };
+  if (str(fd, "confirm").trim() !== "ลบ") return { error: 'พิมพ์คำว่า "ลบ" เพื่อยืนยัน' };
+
+  const where = { startsAt: { ...(range.from ? { gte: range.from } : {}), lt: range.to } };
+  const count = await prisma.booking.count({ where });
+  if (count === 0) return { error: `ไม่มีการจองใน${range.label}` };
+
+  let backup: string;
+  try {
+    backup = await backupBeforeDelete();
+  } catch (e) {
+    return { error: `สำรองฐานข้อมูลก่อนลบไม่สำเร็จ จึงยังไม่ได้ลบอะไร: ${e instanceof Error ? e.message : e}` };
+  }
+  const [logs, bookings] = await prisma.$transaction([
+    prisma.bookingLog.deleteMany({ where: { booking: where } }),
+    prisma.booking.deleteMany({ where }),
+  ]);
+  revalidatePath("/", "layout");
+  return { ok: `ลบ${range.label}แล้ว: การจอง ${bookings.count} รายการ, ประวัติ ${logs.count} รายการ (สำรองไว้ที่ ${backup})` };
 }
