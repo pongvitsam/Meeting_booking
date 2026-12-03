@@ -16,7 +16,6 @@ import {
 import { buildLog, clientIp, diffBooking } from "./booking-log";
 import { canModify, createDivisionSession, destroyDivisionSession, getSession, type Session } from "./user-auth";
 import { hashPassword, verifyPassword } from "./password";
-import { loginFailed, loginLocked, loginSucceeded } from "./rate-limit";
 import { backupBeforeDelete } from "./db-backup";
 import { cleanupRange } from "./cleanup";
 
@@ -145,12 +144,9 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   const who = str(fd, "who");
   const password = str(fd, "password");
   const remember = str(fd, "remember") === "on";
-  const ip = await clientIp();
-  if (loginLocked(ip)) return { error: "ใส่รหัสผิดหลายครั้ง กรุณารอ 10 นาทีแล้วลองใหม่" };
 
   if (who === "admin") {
     if (!checkAdminPassword(password)) {
-      loginFailed(ip);
       return { error: BAD_LOGIN };
     }
     await destroyDivisionSession();
@@ -159,13 +155,11 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     const id = Number(who);
     const div = Number.isInteger(id) ? await prisma.division.findUnique({ where: { id } }) : null;
     if (!div || !verifyPassword(password, div.passwordHash)) {
-      loginFailed(ip);
       return { error: BAD_LOGIN };
     }
     await destroyAdminSession();
     await createDivisionSession(div, remember);
   }
-  loginSucceeded(ip);
   redirect("/");
 }
 
