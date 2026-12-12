@@ -321,7 +321,8 @@ export async function addAdminAction(_: FormState, fd: FormData): Promise<FormSt
 
 // ตั้งรหัสผ่านใหม่ให้แอดมินคนใดก็ได้ (รวมถึงตัวเอง) ถ้าเป็นตัวเองจะถูกออกจากระบบ
 export async function resetAdminPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
-  if (!(await getAdminId())) return { error: "ไม่มีสิทธิ์" };
+  const self = await getAdminId();
+  if (!self) return { error: "ไม่มีสิทธิ์" };
   const id = Number(str(fd, "id"));
   const pw = divisionSchema.shape.password.safeParse(str(fd, "password"));
   if (!pw.success) return { error: pw.error.issues[0].message };
@@ -333,6 +334,12 @@ export async function resetAdminPasswordAction(_: FormState, fd: FormData): Prom
     });
   } catch {
     return { error: "ไม่พบแอดมินคนนี้" };
+  }
+  // เปลี่ยนรหัสของตัวเอง: session เดิมใช้ไม่ได้แล้ว ต้องล้าง cookie และพาไปหน้า login เอง
+  // (ถ้าปล่อยให้หน้าเดิมเรนเดอร์ใหม่ redirect ใน root layout จะทำให้หน้าเว็บขึ้นสีขาว)
+  if (id === self) {
+    await destroyAdminSession();
+    redirect("/login");
   }
   revalidatePath("/admin/admins");
   return { ok: "เปลี่ยนรหัสผ่านแล้ว" };

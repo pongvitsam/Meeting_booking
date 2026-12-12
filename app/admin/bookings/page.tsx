@@ -49,8 +49,11 @@ export default async function AdminBookings() {
                 <td className="px-4 py-3">{b.divisionName || "-"}</td>
                 <td className="px-4 py-3">{b.dept || "-"}</td>
                 <td className="px-4 py-3">{b.phone || "-"}</td>
-                <td className="px-4 py-3 text-right">
-                  <CancelButton action={cancelBookingAction} id={b.id} label="ยกเลิก" />
+                <td className="px-4 py-3">
+                  <div className="flex items-center justify-end gap-2">
+                    <Link href={`/booking/${b.id}/edit`} className="btn-secondary">แก้ไข</Link>
+                    <CancelButton action={cancelBookingAction} id={b.id} label="ยกเลิก" />
+                  </div>
                 </td>
               </tr>
             ))}
