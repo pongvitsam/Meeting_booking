@@ -10,8 +10,8 @@ import "./globals.css";
 const font = Noto_Sans_Thai({ subsets: ["thai", "latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "จองห้องประชุม",
-  description: "ระบบจองห้องประชุมภายในองค์กร",
+  title: "ระบบจองห้องประชุม ชั้น 17",
+  description: "สำหรับจองห้องประชุมฝ่ายบริการวิศวกรรม ชั้น 17",
 };
 
 const navLink =
@@ -37,7 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-4 py-2.5">
             <Link href="/" className="mr-3 flex items-center gap-2 text-lg font-bold text-white">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 text-base">📅</span>
-              จองห้องประชุม
+              ระบบจองห้องประชุม ชั้น 17
             </Link>
             <Link href="/" className={navLink}>ปฏิทิน</Link>
             <Link href="/my" className={navLink}>{admin ? "การจองที่กำลังจะมาถึง" : "การจองของกอง"}</Link>

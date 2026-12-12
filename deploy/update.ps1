@@ -31,6 +31,39 @@ function Write-Log([string] $msg, [string] $level = "Information") {
   }
 }
 
+# เขียนความคืบหน้าให้หน้า "อัปเดตระบบ" แสดงแท่ง % (percent = -1 คือล้มเหลว)
+$progressFile = Join-Path $logs "update-progress.json"
+function Set-Progress([int] $pct, [string] $step) {
+  try { (@{ percent = $pct; step = $step; at = (Get-Date).ToString("o") } | ConvertTo-Json -Compress) | Out-File $progressFile -Encoding utf8 } catch { }
+}
+
+# ดาวน์โหลดแบบอ่านเป็นก้อน เพื่อรายงาน % ระหว่างโหลด (ใช้กับ repo สาธารณะ ส่วน private ใช้ Invoke-WebRequest เดิม)
+function Save-Download([string] $url, [string] $outFile, [int] $from, [int] $to, [string] $label) {
+  $req = [Net.HttpWebRequest]::Create($url)
+  $req.UserAgent = "meeting-booking-updater"
+  $req.Timeout = 60000
+  $req.ReadWriteTimeout = 60000
+  $resp = $req.GetResponse()
+  try {
+    $total = $resp.ContentLength
+    $in = $resp.GetResponseStream()
+    $fs = [IO.File]::Create($outFile)
+    try {
+      $buf = New-Object byte[] 262144
+      $done = 0L
+      $last = -1
+      while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
+        $fs.Write($buf, 0, $n)
+        $done += $n
+        if ($total -gt 0) {
+          $p = $from + [int](($to - $from) * $done / $total)
+          if ($p -ne $last) { $last = $p; Set-Progress $p ("{0} {1}/{2} MB" -f $label, [math]::Round($done / 1MB, 1), [math]::Round($total / 1MB, 1)) }
+        }
+      }
+    } finally { $fs.Dispose(); $in.Dispose() }
+  } finally { $resp.Close() }
+}
+
 function Stop-App {
   Stop-ScheduledTask -TaskName "MeetingBooking" -ErrorAction SilentlyContinue
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
@@ -59,6 +92,7 @@ try {
   if (-not $isAdmin) { throw "กรุณารันด้วยสิทธิ์ Administrator" }
   if (-not (Test-Path $app)) { throw "ยังไม่ได้ติดตั้ง ($app ไม่มี) ให้รัน install.ps1 ก่อน" }
 
+  Set-Progress 2 "เริ่มอัปเดต"
   $current = Read-Ver $app
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -76,6 +110,7 @@ try {
     $rel = Invoke-RestMethod -Uri $api -Headers $headers -TimeoutSec 60
     $newVer = ($rel.tag_name -replace '^v', '')
     Write-Log "เวอร์ชันปัจจุบัน $current / บน GitHub $newVer"
+    Set-Progress 6 "ตรวจพบเวอร์ชัน $newVer"
     $isNewer = $false
     try { $isNewer = ([version]$newVer -gt [version]$current) } catch { $isNewer = ($newVer -ne $current) }
     if (-not $Version -and -not $Force -and -not $isNewer) { Write-Log "เป็นเวอร์ชันล่าสุดแล้ว ไม่ต้องอัปเกรด"; exit 0 }
@@ -89,7 +124,13 @@ try {
     $zip = Join-Path $tmp "release.zip"
     $dlHeaders = @{ "User-Agent" = "meeting-booking-updater" }
     if ($headers["Authorization"]) { $dlHeaders["Authorization"] = $headers["Authorization"]; $dlHeaders["Accept"] = "application/octet-stream"; $zipUrl = $zipAsset.url; $shaUrl = $shaAsset.url } else { $zipUrl = $zipAsset.browser_download_url; $shaUrl = $shaAsset.browser_download_url }
-    Invoke-WebRequest -Uri $zipUrl -Headers $dlHeaders -OutFile $zip -TimeoutSec 1800
+    Set-Progress 10 "เริ่มดาวน์โหลด"
+    if ($headers["Authorization"]) {
+      Invoke-WebRequest -Uri $zipUrl -Headers $dlHeaders -OutFile $zip -TimeoutSec 1800
+    } else {
+      Save-Download $zipUrl $zip 10 50 "ดาวน์โหลด"
+    }
+    Set-Progress 52 "ตรวจความถูกต้องของไฟล์ (SHA-256)"
     # .sha256 เป็นไฟล์ไบนารีใน GitHub จึงได้ Content เป็น byte[] (ถ้า -split ตรง ๆ จะได้เลข byte แรกแทนค่า hash) ต้องแปลงเป็นข้อความก่อน
     $shaResp = Invoke-WebRequest -Uri $shaUrl -Headers $dlHeaders -UseBasicParsing -TimeoutSec 60
     $shaText = if ($shaResp.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($shaResp.Content) } else { [string]$shaResp.Content }
@@ -97,6 +138,7 @@ try {
     $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
     if ($actual -ne $expected) { throw "SHA-256 ของไฟล์ที่ดาวน์โหลดไม่ตรง (คาดหวัง $expected ได้ $actual) ยกเลิกการอัปเกรด" }
 
+    Set-Progress 58 "แตกไฟล์"
     $newDir = Join-Path $tmp "release"
     Expand-Archive -Path $zip -DestinationPath $newDir -Force
   }
@@ -104,6 +146,7 @@ try {
 
   # --- 2) สำรอง DB ก่อนอัปเกรด (ถ้าสำรองไม่ได้ ไม่อัปเกรด) ---
   Write-Log "อัปเกรด $current -> $newVer : สำรองฐานข้อมูลก่อน"
+  Set-Progress 65 "สำรองฐานข้อมูล"
   Import-DotEnv $envFile
   $port = if ($env:PORT) { [int]$env:PORT } else { 80 }
   $db = $null
@@ -118,16 +161,20 @@ try {
   Write-Log "สำรองแล้ว: $preBackup"
 
   # --- 3) เก็บ app เดิมไว้เผื่อย้อนกลับ ---
+  Set-Progress 72 "หยุดเว็บและเก็บเวอร์ชันเดิมไว้เผื่อย้อนกลับ"
   Stop-App
   robocopy $app $prev /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "เก็บ app เดิมไม่สำเร็จ (robocopy exit $LASTEXITCODE)" }
 
   # --- 4) ติดตั้งเวอร์ชันใหม่ (install.ps1 ของเวอร์ชันใหม่ ทำ migrate + เริ่มเว็บ + health check) ---
+  Set-Progress 80 "ติดตั้งเวอร์ชันใหม่และอัปเดตฐานข้อมูล"
   $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $newDir "install.ps1") -Root $Root -NoPrompt
   $installExit = $LASTEXITCODE
 
+  if ($installExit -eq 0) { Set-Progress 92 "รอเว็บเริ่มทำงาน" }
   if ($installExit -eq 0 -and (Test-Healthy $port)) {
+    Set-Progress 100 "อัปเดตสำเร็จ"
     Write-Log "อัปเกรดสำเร็จ: $current -> $newVer" "Information"
     try { Write-EventLog -LogName Application -Source "MeetingBooking" -EntryType Information -EventId 3001 -Message "อัปเกรดสำเร็จ: $current -> $newVer" } catch { }
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
@@ -136,6 +183,7 @@ try {
 
   # --- 5) ล้มเหลว: ย้อนกลับ ---
   Write-Log "อัปเกรดเป็น $newVer ล้มเหลว (install exit $installExit) กำลังย้อนกลับเป็น $current" "Error"
+  Set-Progress -1 "ล้มเหลว กำลังย้อนกลับเป็นเวอร์ชันเดิม"
   Stop-App
   robocopy $prev $app /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($db -and (Test-Path $preBackup)) {
@@ -151,6 +199,7 @@ try {
   exit 1
 } catch {
   Write-Log "update.ps1 ผิดพลาด: $($_.Exception.Message)" "Error"
+  Set-Progress -1 "ผิดพลาด: $($_.Exception.Message)"
   # ถ้าหยุดเว็บไปแล้วก่อนเกิดข้อผิดพลาด ให้พยายามเปิดกลับ
   if (Test-Path (Join-Path $app "server.js")) { Start-ScheduledTask -TaskName "MeetingBooking" -ErrorAction SilentlyContinue }
   exit 1

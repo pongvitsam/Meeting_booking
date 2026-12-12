@@ -1,6 +1,6 @@
 import "server-only";
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // โฟลเดอร์ติดตั้ง (C:\MeetingBooking) = โฟลเดอร์แม่ของ app ที่เว็บรันอยู่
@@ -17,6 +17,8 @@ export type UpdateStatus = {
   hasUpdate: boolean;
   latestError: string | null;
   log: string[];
+  // ความคืบหน้าจาก update.ps1 (percent -1 = ล้มเหลว, step "__start" = สั่งแล้วแต่สคริปต์ยังไม่รายงาน เช่นสคริปต์เวอร์ชันเก่า)
+  progress: { percent: number; step: string } | null;
 };
 
 function run(args: string[], timeoutMs = 15000): Promise<{ ok: boolean; out: string }> {
@@ -69,12 +71,24 @@ async function readLog(lines = 25): Promise<string[]> {
   }
 }
 
+const progressPath = () => path.join(ROOT, "logs", "update-progress.json");
+
+async function readProgress(): Promise<UpdateStatus["progress"]> {
+  try {
+    const j = JSON.parse((await readFile(progressPath(), "utf8")).replace(/﻿/g, "")) as { percent?: unknown; step?: unknown };
+    return typeof j.percent === "number" ? { percent: j.percent, step: String(j.step ?? "") } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getUpdateStatus(checkGithub = true): Promise<UpdateStatus> {
   const current = process.env.APP_VERSION ?? "dev";
-  const [state, latest, log] = await Promise.all([
+  const [state, latest, log, progress] = await Promise.all([
     taskState(),
     checkGithub ? fetchLatest() : Promise.resolve({ version: null, error: null }),
     readLog(),
+    readProgress(),
   ]);
   return {
     supported: state !== null,
@@ -84,6 +98,7 @@ export async function getUpdateStatus(checkGithub = true): Promise<UpdateStatus>
     hasUpdate: latest.version ? isNewer(latest.version, current) : false,
     latestError: latest.error,
     log,
+    progress,
   };
 }
 
@@ -92,6 +107,9 @@ export async function startUpdate(): Promise<{ ok: boolean; message: string }> {
   const state = await taskState();
   if (state === null) return { ok: false, message: "เครื่องนี้ยังไม่ได้ตั้งค่าระบบอัปเดต (ต้องติดตั้งด้วย install.bat เวอร์ชันล่าสุด)" };
   if (state === "Running") return { ok: false, message: "กำลังอัปเดตอยู่แล้ว" };
+  // รีเซ็ตแท่ง % ของรอบก่อน (สคริปต์ใหม่จะเขียนทับเอง ถ้าเป็นสคริปต์เก่าจะค้างที่ __start แล้วหน้าเว็บใช้ค่าประมาณ)
+  await mkdir(path.dirname(progressPath()), { recursive: true }).catch(() => {});
+  await writeFile(progressPath(), JSON.stringify({ percent: 0, step: "__start", at: new Date().toISOString() })).catch(() => {});
   const r = await run([`Start-ScheduledTask -TaskName '${TASK}' -ErrorAction Stop`]);
   return r.ok ? { ok: true, message: "เริ่มอัปเดตแล้ว" } : { ok: false, message: "สั่งเริ่มอัปเดตไม่สำเร็จ" };
 }

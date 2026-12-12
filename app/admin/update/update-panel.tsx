@@ -11,6 +11,7 @@ type Status = {
   hasUpdate: boolean;
   latestError: string | null;
   log: string[];
+  progress: { percent: number; step: string } | null;
 };
 
 // phase: idle = ปกติ, starting = เพิ่งกดปุ่ม, updating = update.ps1 ทำงาน/เว็บกำลังรีสตาร์ท (fetch อาจล้มชั่วคราว)
@@ -22,6 +23,9 @@ export default function UpdatePanel() {
   const [confirming, setConfirming] = useState(false);
   const fromVersion = useRef<string | null>(null);
   const sawDown = useRef(false);
+  const startedAt = useRef<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [down, setDown] = useState(false); // เว็บตอบไม่ได้ชั่วคราว (กำลังรีสตาร์ท)
 
   const load = useCallback(async (check: boolean) => {
     try {
@@ -33,14 +37,17 @@ export default function UpdatePanel() {
       if (!res.ok) throw new Error(String(res.status));
       const s = (await res.json()) as Status;
       setSt(s);
+      setDown(false);
       // เปิดหน้านี้ระหว่างที่กำลังอัปเดตอยู่ (เช่น งานตอน 03:00 หรือคนอื่นกด) ให้ติดตามสถานะต่อจนจบ
       if (s.running) {
         fromVersion.current ??= s.current;
+        startedAt.current ??= Date.now();
         setPhase((p) => (p === "idle" ? "updating" : p));
       }
       return s;
     } catch {
       sawDown.current = true; // เว็บกำลังรีสตาร์ท
+      setDown(true);
       return undefined;
     }
   }, [router]);
@@ -50,6 +57,13 @@ export default function UpdatePanel() {
     const t = setTimeout(() => void load(true), 0);
     return () => clearTimeout(t);
   }, [load]);
+
+  // นับเวลาที่ผ่านไป ใช้ประมาณ % เมื่อสคริปต์ยังไม่รายงานความคืบหน้า
+  useEffect(() => {
+    if (phase === "idle") return;
+    const t = setInterval(() => setElapsed(Math.round((Date.now() - (startedAt.current ?? Date.now())) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
 
   // ระหว่างอัปเดต เช็กสถานะทุก 3 วินาที จนกว่าเว็บกลับมาและ task จบ
   useEffect(() => {
@@ -77,6 +91,8 @@ export default function UpdatePanel() {
     setMsg(null);
     setPhase("starting");
     fromVersion.current = st?.current ?? null;
+    startedAt.current = Date.now();
+    setElapsed(0);
     sawDown.current = false;
     try {
       const res = await fetch("/api/admin/update", { method: "POST" });
@@ -96,6 +112,13 @@ export default function UpdatePanel() {
   if (!st) return <div className="card p-5 text-sm text-slate-500">กำลังตรวจสอบเวอร์ชัน…</div>;
 
   const busy = phase !== "idle" || st.running;
+
+  // แท่ง %: ใช้ค่าจาก update.ps1 ถ้ามี ไม่มี (สคริปต์เก่า) ใช้ค่าประมาณจากเวลา (ราว 90 วินาที)
+  const rep = st.progress;
+  const reported = rep !== null && rep.step !== "__start";
+  const failed = reported && rep.percent < 0;
+  const percent = reported ? Math.max(0, Math.min(100, rep.percent)) : Math.min(90, Math.round((elapsed / 90) * 90));
+  const stepText = reported ? rep.step : "กำลังดำเนินการ (ประมาณการ)";
 
   return (
     <div className="space-y-4">
@@ -125,6 +148,23 @@ export default function UpdatePanel() {
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
             กำลังอัปเดต… เว็บจะหยุดให้บริการประมาณ 1 นาทีแล้วกลับมาเอง อย่าปิดเครื่องหรือปิดหน้านี้
           </p>
+        )}
+        {busy && (
+          <div className="space-y-1.5" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className={failed ? "font-medium text-red-700" : "text-slate-700"}>{stepText}</span>
+              <span className="font-bold tabular-nums">{failed ? "ล้มเหลว" : `${percent}%`}</span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className={`h-full rounded-full transition-all duration-700 ${failed ? "bg-red-500" : "bg-gradient-to-r from-indigo-600 to-violet-600"}`}
+                style={{ width: `${failed ? 100 : percent}%` }}
+              />
+            </div>
+            {down && (
+              <p className="text-xs text-slate-500">เว็บกำลังรีสตาร์ท หน้านี้จะเชื่อมต่อกลับเองเมื่อติดตั้งเสร็จ</p>
+            )}
+          </div>
         )}
 
         <div className="flex flex-wrap items-center gap-2">
