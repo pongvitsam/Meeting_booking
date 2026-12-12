@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { cleanupAction } from "@/lib/actions";
 
 const MONTHS = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
@@ -22,10 +22,16 @@ export default function CleanupForm({ years, thisMonth }: { years: number[]; thi
   ];
 
   return (
+    // ส่งฟอร์มเองแทน <form action> เพราะ React จะรีเซ็ตฟอร์มหลัง action ทำงาน ทำให้ช่องเลือกเดือน/ปีเด้งกลับ
+    // ไปค่าแรก ทั้งที่ค่าที่ใช้จริง (state) ยังเป็นเดือนเดิม: หน้าจอบอกเดือนหนึ่งแต่ลบอีกเดือน (อันตราย)
     <form
-      action={action}
-      // ล้างช่องยืนยันทุกครั้งที่ส่ง (FormData ถูกอ่านก่อนแล้ว) กันกดลบซ้ำโดยไม่ตั้งใจ
-      onSubmit={() => setConfirm("")}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => action(fd));
+        // ล้างช่องยืนยันทุกครั้งที่ส่ง (FormData ถูกอ่านก่อนแล้ว) กันกดลบซ้ำโดยไม่ตั้งใจ
+        setConfirm("");
+      }}
       className="card space-y-6 p-5 sm:p-7"
     >
       {state?.error && <p className="alert-err">{state.error}</p>}

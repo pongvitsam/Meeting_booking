@@ -155,7 +155,9 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     let admin = await prisma.admin.findUnique({ where: { username } });
     // ยังไม่มีแอดมินในระบบเลย: ใช้ ADMIN_PASSWORD สร้างแอดมินคนแรก (ชื่อ admin) ครั้งเดียว
     if (!admin && username === BOOTSTRAP_ADMIN_USERNAME && (await prisma.admin.count()) === 0 && checkAdminPassword(password)) {
-      admin = await prisma.admin.create({ data: { username, passwordHash: hashPassword(password) } });
+      admin = await prisma.admin.create({
+        data: { username, passwordHash: hashPassword(password), passwordEnc: encryptSecret(password) },
+      });
     }
     if (!admin || !verifyPassword(password, admin.passwordHash)) {
       return { error: BAD_LOGIN };
@@ -171,7 +173,8 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     await destroyAdminSession();
     await createDivisionSession(div, remember);
   }
-  redirect("/");
+  // ไม่ redirect ที่นี่ เพื่อให้ฝั่ง client จดจำรหัสผ่านเฉพาะเมื่อ login สำเร็จ แล้วค่อยพาไปหน้าแรก
+  return { ok: "login" };
 }
 
 // กองเปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม) เครื่องอื่นของกองนี้จะถูกให้ login ใหม่ เครื่องนี้ต่อ session ให้
@@ -205,13 +208,13 @@ export async function saveRoomAction(_: FormState, fd: FormData): Promise<FormSt
     capacity: str(fd, "capacity"),
     equipment: str(fd, "equipment"),
   });
-  if (!parsed.success) return zodState(parsed.error);
+  if (!parsed.success) return keep(fd, zodState(parsed.error));
   const id = Number(str(fd, "id")) || 0;
   try {
     if (id) await prisma.room.update({ where: { id }, data: parsed.data });
     else await prisma.room.create({ data: parsed.data });
   } catch {
-    return { error: "บันทึกไม่สำเร็จ (ชื่อห้องอาจซ้ำ)" };
+    return keep(fd, { error: "บันทึกไม่สำเร็จ (ชื่อห้องอาจซ้ำ)" });
   }
   revalidatePath("/", "layout");
   redirect("/admin/rooms?saved=1");
@@ -244,7 +247,7 @@ const divisionSchema = z.object({
 export async function addDivisionAction(_: FormState, fd: FormData): Promise<FormState> {
   if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
   const parsed = divisionSchema.safeParse({ name: str(fd, "name"), password: str(fd, "password") });
-  if (!parsed.success) return zodState(parsed.error);
+  if (!parsed.success) return keep(fd, zodState(parsed.error));
   try {
     await prisma.division.create({
       data: {
@@ -254,7 +257,7 @@ export async function addDivisionAction(_: FormState, fd: FormData): Promise<For
       },
     });
   } catch {
-    return { error: "เพิ่มไม่สำเร็จ (ชื่อกองอาจซ้ำ)" };
+    return keep(fd, { error: "เพิ่มไม่สำเร็จ (ชื่อกองอาจซ้ำ)" });
   }
   revalidatePath("/admin/divisions");
   return { ok: `เพิ่มกอง "${parsed.data.name}" แล้ว` };
@@ -299,13 +302,15 @@ const adminSchema = z.object({
 export async function addAdminAction(_: FormState, fd: FormData): Promise<FormState> {
   if (!(await getAdminId())) return { error: "ไม่มีสิทธิ์" };
   const user = adminSchema.safeParse({ username: str(fd, "username") });
-  if (!user.success) return zodState(user.error);
+  if (!user.success) return keep(fd, zodState(user.error));
   const pw = divisionSchema.shape.password.safeParse(str(fd, "password"));
-  if (!pw.success) return { error: pw.error.issues[0].message };
+  if (!pw.success) return keep(fd, { error: pw.error.issues[0].message });
   try {
-    await prisma.admin.create({ data: { username: user.data.username, passwordHash: hashPassword(pw.data) } });
+    await prisma.admin.create({
+      data: { username: user.data.username, passwordHash: hashPassword(pw.data), passwordEnc: encryptSecret(pw.data) },
+    });
   } catch {
-    return { error: "เพิ่มไม่สำเร็จ (ชื่อผู้ใช้นี้มีอยู่แล้ว)" };
+    return keep(fd, { error: "เพิ่มไม่สำเร็จ (ชื่อผู้ใช้นี้มีอยู่แล้ว)" });
   }
   revalidatePath("/admin/admins");
   return { ok: `เพิ่มแอดมิน "${user.data.username}" แล้ว` };
@@ -321,7 +326,7 @@ export async function resetAdminPasswordAction(_: FormState, fd: FormData): Prom
     // tokenVersion เพิ่มขึ้น: session ของแอดมินคนนั้นทุกเครื่องจะใช้ไม่ได้ ต้อง login ใหม่
     await prisma.admin.update({
       where: { id },
-      data: { passwordHash: hashPassword(pw.data), tokenVersion: { increment: 1 } },
+      data: { passwordHash: hashPassword(pw.data), passwordEnc: encryptSecret(pw.data), tokenVersion: { increment: 1 } },
     });
   } catch {
     return { error: "ไม่พบแอดมินคนนี้" };
@@ -342,6 +347,14 @@ export async function deleteAdminAction(_: FormState, fd: FormData): Promise<For
   const { count: deleted } = await prisma.admin.deleteMany({ where: { id } });
   revalidatePath("/admin/admins");
   return deleted ? { ok: "ลบแอดมินแล้ว" } : { error: "ไม่พบแอดมินคนนี้" };
+}
+
+// ลบประวัติการจอง/แก้ไข/ยกเลิกทีละรายการ (ลบถาวร ไม่กระทบตัวการจอง)
+export async function deleteLogAction(fd: FormData) {
+  if (!(await isAdmin())) return;
+  const id = Number(str(fd, "id"));
+  if (Number.isInteger(id)) await prisma.bookingLog.deleteMany({ where: { id } });
+  revalidatePath("/admin/logs");
 }
 
 // ---------- แอดมิน: ลบข้อมูลย้อนหลัง ----------

@@ -14,15 +14,15 @@ export default function RoomForm({
       {room && <input type="hidden" name="id" value={room.id} />}
       <label className="block">
         <span className="field-label">ชื่อห้อง</span>
-        <input name="name" defaultValue={room?.name} required className="input" />
+        <input name="name" defaultValue={state?.values?.name ?? room?.name} required className="input" />
       </label>
       <label className="block">
         <span className="field-label">ที่นั่ง</span>
-        <input name="capacity" type="number" min={1} defaultValue={room?.capacity} required className="input" />
+        <input name="capacity" type="number" min={1} defaultValue={state?.values?.capacity ?? room?.capacity} required className="input" />
       </label>
       <label className="block">
         <span className="field-label">อุปกรณ์</span>
-        <input name="equipment" defaultValue={room?.equipment} className="input" />
+        <input name="equipment" defaultValue={state?.values?.equipment ?? room?.equipment} className="input" />
       </label>
       <button disabled={pending} className="btn-primary">{room ? "บันทึก" : "เพิ่มห้อง"}</button>
       {state?.error && <p className="alert-err sm:col-span-4">{state.error}</p>}

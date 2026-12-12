@@ -17,13 +17,14 @@ function AddForm() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="field-label">ชื่อกอง</span>
-          <input name="name" required maxLength={100} placeholder="เช่น กองบัญชี" className="input" />
+          <input name="name" defaultValue={state?.values?.name} required maxLength={100} placeholder="เช่น กองบัญชี" className="input" />
         </label>
         <label className="block">
           <span className="field-label">รหัสผ่านของกอง</span>
           <div className="flex gap-2">
             <input
               name="password"
+              defaultValue={state?.values?.password}
               type={show ? "text" : "password"}
               required
               minLength={4}

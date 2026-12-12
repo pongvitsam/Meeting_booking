@@ -8,7 +8,7 @@ import {
   type FormState,
 } from "@/lib/actions";
 
-type Admin = { id: number; username: string; createdAt: string };
+type Admin = { id: number; username: string; createdAt: string; password: string | null };
 
 function AddForm() {
   const [state, action, pending] = useActionState(addAdminAction, undefined);
@@ -21,16 +21,32 @@ function AddForm() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
           <span className="field-label">ชื่อผู้ใช้</span>
-          <input name="username" required maxLength={50} placeholder="เช่น somchai" autoComplete="off" className="input" />
+          <input name="username" defaultValue={state?.values?.username} required maxLength={50} placeholder="เช่น somchai" autoComplete="off" className="input" />
         </label>
         <label className="block">
           <span className="field-label">รหัสผ่าน</span>
-          <input name="password" type="password" required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
+          <input name="password" type="password" defaultValue={state?.values?.password} required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
         </label>
       </div>
       <button disabled={pending} className="btn-primary">{pending ? "กำลังเพิ่ม…" : "+ เพิ่มแอดมิน"}</button>
       <p className="text-xs text-slate-400">ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ - และต้องไม่ซ้ำกับแอดมินคนอื่น</p>
     </form>
+  );
+}
+
+function PasswordView({ password }: { password: string | null }) {
+  const [show, setShow] = useState(false);
+  if (password === null) {
+    return <p className="mt-1 text-xs text-amber-700">ยังไม่ทราบรหัสผ่าน กด เปลี่ยนรหัสผ่าน เพื่อตั้งใหม่แล้วจะดูได้</p>;
+  }
+  return (
+    <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+      <span>รหัสผ่าน:</span>
+      <code className="rounded bg-slate-100 px-2 py-0.5">{show ? password : "••••••"}</code>
+      <button type="button" className="text-xs font-medium text-indigo-600 underline" onClick={() => setShow((v) => !v)}>
+        {show ? "ซ่อน" : "แสดง"}
+      </button>
+    </p>
   );
 }
 
@@ -47,6 +63,7 @@ function Row({ a, isSelf, canDelete }: { a: Admin; isSelf: boolean; canDelete: b
             {a.username} {isSelf && <span className="text-xs font-normal text-indigo-600">(คุณ)</span>}
           </p>
           <p className="text-xs text-slate-500">เพิ่มเมื่อ {new Date(a.createdAt).toLocaleDateString("th-TH")}</p>
+          <PasswordView password={a.password} />
         </div>
         <button type="button" className="btn-secondary" onClick={() => setOpen((v) => !v)}>เปลี่ยนรหัสผ่าน</button>
         {!isSelf && canDelete &&

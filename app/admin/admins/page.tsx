@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getAdminId } from "@/lib/admin-auth";
+import { decryptSecret } from "@/lib/secret-box";
 import AdminsPanel from "./admins-panel";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminAdmins() {
   const self = await getAdminId();
   if (self === null) redirect("/login");
-  const admins = await prisma.admin.findMany({ orderBy: { username: "asc" }, select: { id: true, username: true, createdAt: true } });
+  const admins = await prisma.admin.findMany({ orderBy: { username: "asc" }, select: { id: true, username: true, createdAt: true, passwordEnc: true } });
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
@@ -19,7 +20,13 @@ export default async function AdminAdmins() {
       </div>
       <AdminsPanel
         selfId={self}
-        admins={admins.map((a) => ({ id: a.id, username: a.username, createdAt: a.createdAt.toISOString() }))}
+        admins={admins.map((a) => ({
+          id: a.id,
+          username: a.username,
+          createdAt: a.createdAt.toISOString(),
+          // null = ยังไม่เคยตั้งรหัสใหม่หลังเพิ่มระบบดูรหัส จึงดูรหัสไม่ได้
+          password: a.passwordEnc ? decryptSecret(a.passwordEnc) : null,
+        }))}
       />
     </div>
   );

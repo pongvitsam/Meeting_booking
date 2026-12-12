@@ -76,12 +76,12 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
       ) : (
         <div className="card overflow-hidden">
           <div className="border-b bg-slate-50 px-4 py-2.5 text-sm text-slate-600">
-            คลิกช่องว่างเพื่อจองเริ่มตั้งแต่เวลานั้น · ช่องที่ผ่านมาแล้วจะจองไม่ได้
+            คลิกช่องว่างเพื่อจองเริ่มตั้งแต่เวลานั้น · ช่องที่เริ่มไปแล้วจะจองไม่ได้
           </div>
           <div className="relative" style={{ height: rows.length * ROW_PX }}>
             {rows.map((min) => {
               const isPast =
-                date < today || (date === today && min + SLOT <= nowMin);
+                date < today || (date === today && min <= nowMin);
               const full = min % 60 === 0;
               const time = timeFromMinutes(min);
               const end = timeFromMinutes(Math.min(min + 60, close));

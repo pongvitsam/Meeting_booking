@@ -77,6 +77,8 @@ model Admin {
   id           Int      @id @default(autoincrement())
   username     String   @unique
   passwordHash String   @map("password_hash")
+  // รหัสผ่านแบบเข้ารหัสถอดได้ ให้แอดมินดูได้ (null = แอดมินเดิมที่ยังไม่เคยตั้งรหัสใหม่)
+  passwordEnc  String?  @map("password_enc")
   // เพิ่มเมื่อเปลี่ยนรหัสผ่าน เพื่อให้ session เดิมของแอดมินคนนั้นหมดอายุ
   tokenVersion Int      @default(0) @map("token_version")
   createdAt    DateTime @default(now()) @map("created_at")
@@ -84,7 +86,7 @@ model Admin {
   @@map("admins")
 }
 
-// ค่าตั้งค่าทั่วไปแบบ key/value ที่แอดมินแก้ได้ (เช่น ข้อความประกาศหน้าหลัก)
+// ค่าตั้งค่าทั่วไปแบบ key/value ที่แอดมินแก้ได้ (เช่น ข้อความประกาศหน้า login)
 model Setting {
   key   String @id
   value String

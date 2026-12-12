@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { loginAction } from "@/lib/actions";
 
 const KEY = "mb_login";
@@ -48,7 +49,9 @@ function LoginFields({
   divisions: { id: number; name: string }[];
   saved: Saved | null;
 }) {
-  const [state, action, pending] = useActionState(loginAction, undefined);
+  const router = useRouter();
+  const [error, setError] = useState<string | undefined>();
+  const [pending, startTransition] = useTransition();
   const [who, setWho] = useState(saved?.who ?? "");
   const [username, setUsername] = useState(saved?.username ?? "");
   const [password, setPassword] = useState(saved?.password ?? "");
@@ -56,6 +59,7 @@ function LoginFields({
   const [show, setShow] = useState(false);
   const isAdminLogin = who === "admin";
 
+  // จดจำ (หรือล้าง) รหัสผ่านในเครื่องเฉพาะเมื่อ login สำเร็จ (รหัสผิดจะไม่ถูกเก็บ)
   function persist() {
     try {
       if (remember) localStorage.setItem(KEY, JSON.stringify({ who, username, password }));
@@ -64,9 +68,25 @@ function LoginFields({
   }
 
   return (
-    // ใช้ state ควบคุมช่องกรอก เพราะ React รีเซ็ตฟอร์มหลัง action ทำงาน (รหัสผิดแล้วไม่ควรต้องพิมพ์ใหม่ทั้งหมด)
-    <form action={action} onSubmit={persist} className="space-y-5">
-      {state?.error && <p className="alert-err">{state.error}</p>}
+    // ส่งฟอร์มเองแทน <form action> เพราะ React จะรีเซ็ตฟอร์มหลัง action ทำงาน ทำให้ช่องเลือกกอง (select)
+    // เด้งไปเป็นกองแรกในรายการเมื่อรหัสผิด (เคยเกิดบัก: เลือกแอดมินแล้วรหัสผิด กลับกลายเป็นกองอื่น)
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(async () => {
+          const res = await loginAction(undefined, fd);
+          if (res?.error) {
+            setError(res.error);
+            return;
+          }
+          persist(); // ต้องทำทันทีที่ได้ผลลัพธ์ เพราะ cookie ใหม่ทำให้หน้านี้ถูกพาไปหน้าแรก (คอมโพเนนต์ถูกถอดออก)
+          router.replace("/");
+        });
+      }}
+      className="space-y-5"
+    >
+      {error && <p className="alert-err">{error}</p>}
 
       <label className="block">
         <span className="field-label">กอง / ผู้ใช้</span>

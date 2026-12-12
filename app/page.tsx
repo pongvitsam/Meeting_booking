@@ -11,7 +11,6 @@ import {
   monthOf,
   shiftMonth,
 } from "@/lib/thai";
-import { getHomeNotice } from "@/lib/settings";
 import MonthBoard from "./components/month-board";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +33,6 @@ export default async function Home({
   const gridEnd = weeks[weeks.length - 1][6].date;
 
   const session = await getSession();
-  const notice = await getHomeNotice();
   const room = await prisma.room.findFirst({ where: { active: true }, orderBy: { id: "asc" } });
   const bookings = room
     ? await prisma.booking.findMany({
@@ -102,11 +100,6 @@ export default async function Home({
         </div>
         <Link href="/book" className="btn-primary">+ จองห้องประชุม</Link>
       </div>
-      {notice && (
-        <p className="shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium whitespace-pre-line text-amber-900">
-          {notice}
-        </p>
-      )}
 
       <div className="min-h-0 flex-1">
         <MonthBoard weeks={weeks} today={today} byDay={byDay} canBook={!!room} initialId={initialId} />

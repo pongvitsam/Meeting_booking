@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/admin-auth";
 import { toBangkokParts, fmtTime } from "@/lib/time";
 import { formatThaiDate } from "@/lib/thai";
 import type { Change } from "@/lib/booking-log";
+import DeleteLogButton from "./delete-log-button";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function AdminLogs() {
     <div className="mx-auto max-w-5xl space-y-5">
       <div>
         <h1 className="text-2xl font-bold">ประวัติการจอง / แก้ไข / ยกเลิก</h1>
-        <p className="text-sm text-slate-500">{logs.length} รายการล่าสุด · ชื่อกรอกเองพร้อมกองที่ login · IP มาจากการเชื่อมต่อจริง</p>
+        <p className="text-sm text-slate-500">{logs.length} รายการล่าสุด · ชื่อกรอกเองพร้อมกองที่ login · IP มาจากการเชื่อมต่อจริง · แอดมินกดลบแต่ละรายการได้ (ลบถาวร)</p>
       </div>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -35,6 +36,7 @@ export default async function AdminLogs() {
               <th className="px-4 py-3">ผู้ดำเนินการ</th>
               <th className="px-4 py-3">การจอง</th>
               <th className="px-4 py-3">รายละเอียด</th>
+              <th className="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
@@ -85,11 +87,14 @@ export default async function AdminLogs() {
                       </ul>
                     )}
                   </td>
+                  <td className="px-4 py-3">
+                    <DeleteLogButton id={l.id} />
+                  </td>
                 </tr>
               );
             })}
             {logs.length === 0 && (
-              <tr><td colSpan={5} className="px-4 py-10 text-center text-slate-500">ยังไม่มีประวัติ</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-slate-500">ยังไม่มีประวัติ</td></tr>
             )}
           </tbody>
         </table>

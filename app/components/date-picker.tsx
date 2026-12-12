@@ -9,6 +9,7 @@ import {
   monthOf,
   shiftMonth,
 } from "@/lib/thai";
+import { todayBangkok } from "@/lib/time";
 
 // ปฏิทินเลือกวันที่แบบไทย (พ.ศ. + ชื่อเดือนไทย) ใช้แทน <input type="date"> ที่แสดงเป็น ค.ศ.
 export default function DatePicker({
@@ -130,7 +131,9 @@ export default function DatePicker({
           <button
             type="button"
             onClick={() => {
-              onChange(min);
+              // วันนี้ (ไม่ใช่ min: ตอนแก้ไขการจองที่ผ่านมาแล้ว min คือวันของการจองเดิม)
+              const t = todayBangkok();
+              onChange(t < min ? min : t > max ? max : t);
               setOpen(false);
             }}
             className="mt-2 w-full rounded-lg py-1.5 text-sm font-semibold text-indigo-600 hover:bg-indigo-50"
