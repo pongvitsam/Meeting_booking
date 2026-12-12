@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { canModify, getSession } from "@/lib/user-auth";
 import { toBookingDTO } from "@/lib/booking-dto";
-import DayBlocks, { type DayBlock } from "../../components/day-blocks";
+import type { DayBlock } from "../../components/day-blocks";
+import DayBoard from "../../components/day-board";
 import {
   CLOSE_HOUR,
   OPEN_HOUR,
@@ -78,7 +79,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
           <div className="border-b bg-slate-50 px-4 py-2.5 text-sm text-slate-600">
             คลิกช่องว่างเพื่อจองเริ่มตั้งแต่เวลานั้น · ช่องที่เริ่มไปแล้วจะจองไม่ได้
           </div>
-          <div className="relative" style={{ height: rows.length * ROW_PX }}>
+          <DayBoard blocks={blocks} height={rows.length * ROW_PX}>
             {rows.map((min) => {
               const isPast =
                 date < today || (date === today && min <= nowMin);
@@ -120,9 +121,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
                 <span className="h-0.5 flex-1 bg-rose-500" />
               </div>
             )}
-
-            <DayBlocks blocks={blocks} />
-          </div>
+          </DayBoard>
         </div>
       )}
     </div>
