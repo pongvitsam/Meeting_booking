@@ -22,7 +22,11 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
     );
   }
   const session = await getSession();
-  const rooms = await prisma.room.findMany({ where: { active: true }, orderBy: { id: "asc" } });
+  // รวมห้องของการจองนี้ไว้เสมอ แม้ห้องถูกปิดใช้งานแล้ว ไม่งั้นช่องเลือกห้องจะเด้งไปห้องอื่นแล้วย้ายการจองโดยไม่รู้ตัว
+  const rooms = await prisma.room.findMany({
+    where: { OR: [{ active: true }, { id: b.roomId }] },
+    orderBy: { id: "asc" },
+  });
   const s = toBangkokParts(b.startsAt);
   const e = toBangkokParts(b.endsAt);
   const today = todayBangkok();

@@ -1,7 +1,17 @@
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/user-auth";
 import { createBookingAction } from "@/lib/actions";
-import { MAX_DAYS_AHEAD, addDays, isValidDateStr, todayBangkok } from "@/lib/time";
+import {
+  CLOSE_HOUR,
+  MAX_DAYS_AHEAD,
+  OPEN_HOUR,
+  SLOT_MINUTES,
+  addDays,
+  isValidDateStr,
+  minutesOfDay,
+  timeFromMinutes,
+  todayBangkok,
+} from "@/lib/time";
 import BookingForm from "../components/booking-form";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +32,22 @@ export default async function BookPage({
   const divisionOptions =
     session?.role === "admin" ? (await prisma.division.findMany({ orderBy: { name: "asc" }, select: { name: true } })).map((d) => d.name) : [];
 
+  // เวลาจาก URL ต้องอยู่ในช่วงเปิดให้จอง และเวลาสิ้นสุดต้องหลังเวลาเริ่ม ไม่งั้นช่องเลือกเวลากับ state ในฟอร์มจะไม่ตรงกัน
+  const open = OPEN_HOUR * 60;
+  const close = CLOSE_HOUR * 60;
+  const validTime = (t?: string): t is string => {
+    if (!t || !timeRe.test(t)) return false;
+    const m = minutesOfDay(t);
+    return m % SLOT_MINUTES === 0 && m >= open && m <= close;
+  };
+  let start = validTime(sp.start) && minutesOfDay(sp.start) < close ? sp.start : "09:00";
+  let end = validTime(sp.end) ? sp.end : "10:00";
+  if (minutesOfDay(end) <= minutesOfDay(start)) end = timeFromMinutes(Math.min(minutesOfDay(start) + 60, close));
+  if (minutesOfDay(end) <= minutesOfDay(start)) {
+    start = "09:00";
+    end = "10:00";
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <div>
@@ -39,8 +65,8 @@ export default async function BookPage({
           defaults={{
             roomId: rooms[0].id,
             date: isValidDateStr(sp.date) && sp.date >= today && sp.date <= addDays(today, MAX_DAYS_AHEAD) ? sp.date : today,
-            start: sp.start && timeRe.test(sp.start) ? sp.start : "09:00",
-            end: sp.end && timeRe.test(sp.end) ? sp.end : "10:00",
+            start,
+            end,
             divisionName: lockedDivision,
           }}
           lockedDivision={lockedDivision}

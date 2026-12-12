@@ -234,6 +234,7 @@ export async function saveNoticeAction(_: FormState, fd: FormData): Promise<Form
 export async function toggleRoomAction(fd: FormData) {
   if (!(await isAdmin())) return;
   const id = Number(str(fd, "id"));
+  if (!Number.isInteger(id)) return;
   const room = await prisma.room.findUnique({ where: { id } });
   if (room) await prisma.room.update({ where: { id }, data: { active: !room.active } });
   revalidatePath("/", "layout");

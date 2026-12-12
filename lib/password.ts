@@ -11,6 +11,11 @@ export function verifyPassword(pw: string, stored: string): boolean {
   const [saltHex, hashHex] = stored.split(":");
   if (!saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, "hex");
-  const actual = scryptSync(pw, Buffer.from(saltHex, "hex"), expected.length);
-  return timingSafeEqual(actual, expected);
+  if (expected.length === 0) return false;
+  try {
+    const actual = scryptSync(pw, Buffer.from(saltHex, "hex"), expected.length);
+    return timingSafeEqual(actual, expected);
+  } catch {
+    return false; // ค่าที่เก็บไว้เสียรูป: ถือว่ารหัสไม่ตรง แทนที่จะให้หน้า error 500
+  }
 }

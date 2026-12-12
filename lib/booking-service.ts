@@ -58,7 +58,9 @@ export async function createBooking(input: BookingInput, divisionId: number | nu
 }
 
 export async function updateBooking(id: number, input: BookingInput, log?: LogData) {
-  await assertRoom(input.roomId);
+  // ตรวจห้องเฉพาะเมื่อย้ายห้อง: แก้รายละเอียดของการจองในห้องที่ปิดใช้งานแล้วต้องทำได้
+  const current = await prisma.booking.findUnique({ where: { id }, select: { roomId: true } });
+  if (!current || current.roomId !== input.roomId) await assertRoom(input.roomId);
   const startsAt = bangkokToDate(input.date, input.start);
   const endsAt = bangkokToDate(input.date, input.end);
   try {
