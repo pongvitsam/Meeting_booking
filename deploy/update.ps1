@@ -1,6 +1,9 @@
 ﻿# อัปเกรดระบบเป็นเวอร์ชันใหม่จาก GitHub Release (ต้องรันด้วยสิทธิ์ Administrator)
 #   .\update.ps1                      เช็กเวอร์ชันล่าสุด ถ้าใหม่กว่าก็ติดตั้ง
 #   .\update.ps1 -Version v1.2.0      บังคับติดตั้ง/ย้อนไปเวอร์ชันนั้น
+#   .\update.ps1 -Force               ติดตั้งเวอร์ชันล่าสุดแม้ตรึงเวอร์ชันไว้ (ปลดตรึงด้วย)
+# หน้า "อัปเดตระบบ" สั่งผ่านไฟล์ update-request.json: เลือกเวอร์ชันที่ไม่ใช่ล่าสุดจะ "ตรึง" เวอร์ชันนั้น (update-pin.txt)
+# แล้วอัปเดตอัตโนมัติรายคืนจะข้ามไป จนกว่าจะกดอัปเดตเป็นล่าสุด (หรือ -Force)
 #   .\update.ps1 -Source D:\release   ติดตั้งจากโฟลเดอร์ release ที่แตกไว้แล้ว (ไม่ใช้ GitHub)
 # ลำดับ: สำรอง DB (pre-upgrade) -> เก็บ app เดิมเป็น app.prev -> รัน install.ps1 ของเวอร์ชันใหม่
 #        -> ถ้าเว็บไม่ผ่าน health check จะย้อนกลับ app + DB อัตโนมัติ
@@ -21,6 +24,8 @@ $tmp = Join-Path $Root "update-tmp"
 $logs = Join-Path $Root "logs"
 $envFile = Join-Path $Root ".env"
 $log = Join-Path $logs "update.log"
+$requestFile = Join-Path $Root "update-request.json"
+$pinFile = Join-Path $Root "update-pin.txt"
 New-Item -ItemType Directory -Force $logs | Out-Null
 
 function Write-Log([string] $msg, [string] $level = "Information") {
@@ -64,6 +69,12 @@ function Save-Download([string] $url, [string] $outFile, [int] $from, [int] $to,
   } finally { $resp.Close() }
 }
 
+# หลังติดตั้งสำเร็จ: ถ้าสั่งจากหน้าเว็บ ให้ตรึงเวอร์ชัน (เลือกเวอร์ชันที่ไม่ใช่ล่าสุด) หรือปลดตรึง (เลือกล่าสุด)
+function Set-Pin([bool] $fromRequest, [bool] $pin, [string] $ver) {
+  if (-not $fromRequest) { return }
+  if ($pin) { Set-Content -Path $pinFile -Value $ver -Encoding ASCII } else { Remove-Item $pinFile -Force -ErrorAction SilentlyContinue }
+}
+
 function Stop-App {
   Stop-ScheduledTask -TaskName "MeetingBooking" -ErrorAction SilentlyContinue
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
@@ -94,6 +105,24 @@ try {
 
   Set-Progress 2 "เริ่มอัปเดต"
   $current = Read-Ver $app
+
+  # คำสั่งจากหน้าเว็บ (เวอร์ชันที่เลือก หรือล่าสุด) อ่านแล้วลบทิ้งทันที
+  $requested = $false
+  $pinNew = $false
+  if (-not $Version -and -not $Source -and (Test-Path $requestFile)) {
+    $requested = $true
+    try {
+      $req = Get-Content $requestFile -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($req.version -match '^v?\d+\.\d+\.\d+$') { $Version = "v" + ($req.version -replace '^v', ''); $pinNew = [bool]$req.pin }
+    } catch { Write-Log "อ่าน update-request.json ไม่ได้ จะใช้เวอร์ชันล่าสุดแทน" "Warning" }
+    Remove-Item $requestFile -Force -ErrorAction SilentlyContinue
+  }
+  # อัปเดตอัตโนมัติ (ไม่ได้สั่ง/ไม่ได้ระบุเวอร์ชัน) ข้ามถ้าตรึงเวอร์ชันไว้
+  if (-not $requested -and -not $Version -and -not $Source -and -not $Force -and (Test-Path $pinFile)) {
+    Write-Log ("ตรึงเวอร์ชัน {0} ไว้ ข้ามการอัปเดตอัตโนมัติ (ปลดตรึงโดยกดอัปเดตเป็นล่าสุดในหน้าเว็บ หรือรัน update.ps1 -Force)" -f (Get-Content $pinFile -Raw).Trim())
+    exit 0
+  }
+  if ($Force -and -not $Version -and -not $Source -and (Test-Path $pinFile)) { $requested = $true }  # -Force ล่าสุด = ปลดตรึง
   Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force $tmp | Out-Null
 
@@ -113,8 +142,8 @@ try {
     Set-Progress 6 "ตรวจพบเวอร์ชัน $newVer"
     $isNewer = $false
     try { $isNewer = ([version]$newVer -gt [version]$current) } catch { $isNewer = ($newVer -ne $current) }
-    if (-not $Version -and -not $Force -and -not $isNewer) { Write-Log "เป็นเวอร์ชันล่าสุดแล้ว ไม่ต้องอัปเกรด"; exit 0 }
-    if ($Version -and $newVer -eq $current -and -not $Force) { Write-Log "ติดตั้งเวอร์ชัน $newVer อยู่แล้ว (ใช้ -Force เพื่อติดตั้งซ้ำ)"; exit 0 }
+    if (-not $Version -and -not $Force -and -not $isNewer) { Set-Pin $requested $pinNew $newVer; Write-Log "เป็นเวอร์ชันล่าสุดแล้ว ไม่ต้องอัปเกรด"; exit 0 }
+    if ($Version -and $newVer -eq $current -and -not $Force) { Set-Pin $requested $pinNew $newVer; Write-Log "ติดตั้งเวอร์ชัน $newVer อยู่แล้ว (ใช้ -Force เพื่อติดตั้งซ้ำ)"; exit 0 }
 
     $zipAsset = $rel.assets | Where-Object { $_.name -eq "release.zip" } | Select-Object -First 1
     $shaAsset = $rel.assets | Where-Object { $_.name -eq "release.zip.sha256" } | Select-Object -First 1
@@ -175,6 +204,7 @@ try {
   if ($installExit -eq 0) { Set-Progress 92 "รอเว็บเริ่มทำงาน" }
   if ($installExit -eq 0 -and (Test-Healthy $port)) {
     Set-Progress 100 "อัปเดตสำเร็จ"
+    Set-Pin $requested $pinNew $newVer
     Write-Log "อัปเกรดสำเร็จ: $current -> $newVer" "Information"
     try { Write-EventLog -LogName Application -Source "MeetingBooking" -EntryType Information -EventId 3001 -Message "อัปเกรดสำเร็จ: $current -> $newVer" } catch { }
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

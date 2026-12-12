@@ -28,6 +28,7 @@ export default function DayBlocks({ blocks }: { blocks: DayBlock[] }) {
           {height >= 44 && (
             <div className="truncate text-xs opacity-80">
               {b.start}–{b.end} น. · {b.bookerName}
+              {b.divisionName ? ` · ${b.divisionName}` : ""}
               {b.dept ? ` · ${b.dept}` : ""}
               {b.phone ? ` · โทร ${b.phone}` : ""}
             </div>

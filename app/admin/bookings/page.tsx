@@ -31,6 +31,7 @@ export default async function AdminBookings() {
               <th className="px-4 py-3">เวลา</th>
               <th className="px-4 py-3">หัวข้อ</th>
               <th className="px-4 py-3">ผู้จอง</th>
+              <th className="px-4 py-3">กอง</th>
               <th className="px-4 py-3">แผนก</th>
               <th className="px-4 py-3">เบอร์ต่อ</th>
               <th className="px-4 py-3" />
@@ -45,6 +46,7 @@ export default async function AdminBookings() {
                   <Link className="font-medium text-indigo-700 hover:underline" href={`/booking/${b.id}`}>{b.title}</Link>
                 </td>
                 <td className="px-4 py-3">{b.bookerName}</td>
+                <td className="px-4 py-3">{b.divisionName || "-"}</td>
                 <td className="px-4 py-3">{b.dept || "-"}</td>
                 <td className="px-4 py-3">{b.phone || "-"}</td>
                 <td className="px-4 py-3 text-right">

@@ -24,6 +24,8 @@ model Booking {
   room        Room      @relation(fields: [roomId], references: [id])
   bookerName  String    @map("booker_name")
   dept        String    @default("")
+  // ชื่อกอง: กองที่ login ใส่ให้เองและแก้ไม่ได้ ส่วนแอดมินกรอกเองได้ (กรณีกองอื่นมาจอง)
+  divisionName String   @default("") @map("division_name")
   phone       String    @default("")
   title       String
   startsAt    DateTime  @map("starts_at")

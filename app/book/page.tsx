@@ -17,7 +17,10 @@ export default async function BookPage({
   const rooms = await prisma.room.findMany({ where: { active: true }, orderBy: { id: "asc" } });
   const today = todayBangkok();
   const session = await getSession();
-  const lockedDept = session?.role === "division" ? session.divisionName : undefined;
+  const lockedDivision = session?.role === "division" ? session.divisionName : undefined;
+  // แอดมินเลือก/พิมพ์ชื่อกองเองได้ (รายชื่อกองในระบบแสดงเป็นตัวช่วยพิมพ์)
+  const divisionOptions =
+    session?.role === "admin" ? (await prisma.division.findMany({ orderBy: { name: "asc" }, select: { name: true } })).map((d) => d.name) : [];
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -38,9 +41,10 @@ export default async function BookPage({
             date: isValidDateStr(sp.date) && sp.date >= today && sp.date <= addDays(today, MAX_DAYS_AHEAD) ? sp.date : today,
             start: sp.start && timeRe.test(sp.start) ? sp.start : "09:00",
             end: sp.end && timeRe.test(sp.end) ? sp.end : "10:00",
-            dept: lockedDept,
+            divisionName: lockedDivision,
           }}
-          lockedDept={lockedDept}
+          lockedDivision={lockedDivision}
+          divisionOptions={divisionOptions}
           submitLabel="ยืนยันการจอง"
         />
       )}

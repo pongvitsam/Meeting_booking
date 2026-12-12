@@ -12,6 +12,7 @@ export type BookingDTO = {
   roomName: string;
   bookerName: string;
   dept: string;
+  divisionName: string;
   phone: string;
   canEdit: boolean; // ผู้ใช้ปัจจุบันแก้ไข/ยกเลิกได้ (แอดมิน หรือการจองของกองตัวเอง)
 };
@@ -23,6 +24,7 @@ type BookingRow = {
   endsAt: Date;
   bookerName: string;
   dept: string;
+  divisionName: string;
   phone: string;
   divisionId: number | null;
 };
@@ -39,6 +41,7 @@ export function toBookingDTO(b: BookingRow, roomName: string, canEdit: boolean):
     roomName,
     bookerName: b.bookerName,
     dept: b.dept,
+    divisionName: b.divisionName,
     phone: b.phone,
     canEdit,
   };

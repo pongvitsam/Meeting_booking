@@ -11,6 +11,7 @@ type Row = {
   title: string;
   bookerName: string;
   dept: string;
+  divisionName: string;
   phone: string;
   startsAt: Date;
   endsAt: Date;
@@ -34,6 +35,7 @@ export function diffBooking(old: Row, next: BookingInput): Change[] {
     ["เวลาเริ่ม", fmtTime(old.startsAt), next.start],
     ["เวลาสิ้นสุด", fmtTime(old.endsAt), next.end],
     ["ผู้จอง", old.bookerName, next.bookerName],
+    ["กอง", old.divisionName, next.divisionName],
     ["แผนก", old.dept, next.dept],
     ["เบอร์ต่อ", old.phone, next.phone],
   ];

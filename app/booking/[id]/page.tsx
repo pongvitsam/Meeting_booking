@@ -48,6 +48,7 @@ export default async function BookingPage({
           {row("วันที่", formatThaiDate(date, { weekday: true }))}
           {row("เวลา", `${fmtTime(b.startsAt)} – ${fmtTime(b.endsAt)} น.`)}
           {row("ผู้จอง", b.bookerName)}
+          {row("กอง", b.divisionName || "-")}
           {row("แผนก", b.dept || "-")}
           {row("เบอร์ต่อ / เบอร์โทร", b.phone || "-")}
         </dl>

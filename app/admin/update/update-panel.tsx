@@ -12,7 +12,17 @@ type Status = {
   latestError: string | null;
   log: string[];
   progress: { percent: number; step: string } | null;
+  versions: string[];
+  pinned: string | null;
 };
+
+// เทียบเวอร์ชัน x.y.z: <0 เก่ากว่า, >0 ใหม่กว่า
+function cmp(a: string, b: string): number {
+  const x = a.split(".").map((n) => parseInt(n, 10) || 0);
+  const y = b.split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+}
 
 // phase: idle = ปกติ, starting = เพิ่งกดปุ่ม, updating = update.ps1 ทำงาน/เว็บกำลังรีสตาร์ท (fetch อาจล้มชั่วคราว)
 export default function UpdatePanel() {
@@ -21,6 +31,8 @@ export default function UpdatePanel() {
   const [phase, setPhase] = useState<"idle" | "starting" | "updating">("idle");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [pick, setPick] = useState(""); // เวอร์ชันที่เลือกจากรายการ (ติดตั้ง/ย้อนกลับ)
+  const [confirmingPick, setConfirmingPick] = useState(false);
   const fromVersion = useRef<string | null>(null);
   const sawDown = useRef(false);
   const startedAt = useRef<number | null>(null);
@@ -86,8 +98,10 @@ export default function UpdatePanel() {
     return () => clearInterval(t);
   }, [phase, load]);
 
-  async function start() {
+  // version ไม่ส่ง = อัปเดตเป็นล่าสุด (และปลดตรึงเวอร์ชัน)
+  async function start(version?: string) {
     setConfirming(false);
+    setConfirmingPick(false);
     setMsg(null);
     setPhase("starting");
     fromVersion.current = st?.current ?? null;
@@ -95,7 +109,11 @@ export default function UpdatePanel() {
     setElapsed(0);
     sawDown.current = false;
     try {
-      const res = await fetch("/api/admin/update", { method: "POST" });
+      const res = await fetch("/api/admin/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(version ? { version } : {}),
+      });
       const j = (await res.json()) as { ok: boolean; message: string };
       if (!j.ok) {
         setMsg({ ok: false, text: j.message });
@@ -112,6 +130,7 @@ export default function UpdatePanel() {
   if (!st) return <div className="card p-5 text-sm text-slate-500">กำลังตรวจสอบเวอร์ชัน…</div>;
 
   const busy = phase !== "idle" || st.running;
+  const others = st.versions.filter((v) => v !== st.current);
 
   // แท่ง %: ใช้ค่าจาก update.ps1 ถ้ามี ไม่มี (สคริปต์เก่า) ใช้ค่าประมาณจากเวลา (ราว 90 วินาที)
   const rep = st.progress;
@@ -143,6 +162,11 @@ export default function UpdatePanel() {
         {msg && <p className={msg.ok ? "alert-ok" : "alert-err"}>{msg.text}</p>}
         {st.supported && st.latest && !st.hasUpdate && phase === "idle" && !st.running && (
           <p className="alert-ok">ใช้เวอร์ชันล่าสุดอยู่แล้ว</p>
+        )}
+        {st.pinned && (
+          <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+            ตรึงเวอร์ชันไว้ที่ <b>v{st.pinned}</b> จึงปิดการอัปเดตอัตโนมัติรายคืนไว้ กดปุ่ม อัปเดตเป็นเวอร์ชันล่าสุด เมื่อต้องการกลับมาอัปเดตตามปกติ
+          </p>
         )}
         {busy && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
@@ -179,7 +203,7 @@ export default function UpdatePanel() {
           ) : (
             <>
               <span className="text-sm text-slate-700">เว็บจะหยุดชั่วคราว ยืนยันอัปเดต?</span>
-              <button className="btn-primary" onClick={start}>ยืนยัน</button>
+              <button className="btn-primary" onClick={() => void start()}>ยืนยัน</button>
               <button className="btn-secondary" onClick={() => setConfirming(false)}>ยกเลิก</button>
             </>
           )}
@@ -188,6 +212,54 @@ export default function UpdatePanel() {
           </button>
         </div>
       </div>
+
+      {st.supported && others.length > 0 && (
+        <div className="card space-y-3 p-5">
+          <div>
+            <h2 className="font-semibold">ติดตั้งเวอร์ชันอื่น / ย้อนกลับเวอร์ชันก่อนหน้า</h2>
+            <p className="text-sm text-slate-500">
+              ใช้เมื่อเวอร์ชันใหม่มีปัญหา ระบบสำรองฐานข้อมูลก่อนทุกครั้ง และย้อนกลับให้เองถ้าติดตั้งไม่สำเร็จ
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              className="input !w-auto"
+              value={pick}
+              disabled={busy}
+              onChange={(e) => {
+                setPick(e.target.value);
+                setConfirmingPick(false);
+              }}
+            >
+              <option value="">— เลือกเวอร์ชัน —</option>
+              {others.map((v) => (
+                <option key={v} value={v}>
+                  v{v}
+                  {v === st.latest ? " (ล่าสุด)" : st.latest && v !== st.latest && cmp(v, st.current) < 0 ? " (เก่ากว่าที่ใช้อยู่)" : ""}
+                </option>
+              ))}
+            </select>
+            {!confirmingPick ? (
+              <button className="btn-secondary" disabled={!pick || busy} onClick={() => setConfirmingPick(true)}>
+                ติดตั้งเวอร์ชันนี้
+              </button>
+            ) : (
+              <>
+                <span className="text-sm text-slate-700">
+                  {cmp(pick, st.current) < 0 ? `ย้อนกลับเป็น v${pick}` : `ติดตั้ง v${pick}`} เว็บจะหยุดชั่วคราว ยืนยัน?
+                </span>
+                <button className="btn-primary" onClick={() => void start(pick)}>ยืนยัน</button>
+                <button className="btn-secondary" onClick={() => setConfirmingPick(false)}>ยกเลิก</button>
+              </>
+            )}
+          </div>
+          {pick && pick !== st.latest && (
+            <p className="text-xs text-slate-500">
+              เลือกเวอร์ชันที่ไม่ใช่ล่าสุด ระบบจะตรึงไว้ที่เวอร์ชันนั้น และไม่อัปเดตอัตโนมัติรายคืนจนกว่าจะกดอัปเดตเป็นล่าสุด
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="card p-5">
         <h2 className="mb-2 font-semibold">บันทึกการอัปเดตล่าสุด</h2>

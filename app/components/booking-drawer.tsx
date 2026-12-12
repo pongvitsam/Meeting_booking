@@ -71,6 +71,7 @@ export default function BookingDrawer({
           <Row label="วันที่" value={booking.dateLabel} />
           <Row label="เวลา" value={`${booking.start} – ${booking.end} น.`} />
           <Row label="ผู้จอง" value={booking.bookerName} />
+          <Row label="กอง" value={booking.divisionName} />
           <Row label="แผนก" value={booking.dept} />
           <Row label="เบอร์ต่อ / โทร" value={booking.phone} />
         </dl>

@@ -39,6 +39,7 @@ function bookingFromForm(fd: FormData) {
     end: str(fd, "end"),
     bookerName: str(fd, "bookerName"),
     dept: str(fd, "dept"),
+    divisionName: str(fd, "divisionName"),
     phone: str(fd, "phone"),
     title: str(fd, "title"),
   });
@@ -64,11 +65,12 @@ function actorLabel(session: Session, name: string) {
   return n ? `${n} (${session.divisionName})` : session.divisionName;
 }
 
-// กองที่ login ใช้ชื่อกองเป็นแผนกเสมอ (ไม่ให้กรอกเป็นกองอื่น) ส่วนแอดมินกรอกเองได้
+// ชื่อกอง: กองที่ login ใช้ชื่อกองตัวเองเสมอ (ไม่ให้กรอกเป็นกองอื่น) ส่วนแอดมินกรอกเองได้ (กองอื่นมาจอง)
+// ช่อง "แผนก" กรอกเองได้ทุกคน
 function withDept(session: Session, fd: FormData) {
   const parsed = bookingFromForm(fd);
   if (!parsed.success) return parsed;
-  if (session.role === "division") parsed.data.dept = session.divisionName;
+  if (session.role === "division") parsed.data.divisionName = session.divisionName;
   return parsed;
 }
 

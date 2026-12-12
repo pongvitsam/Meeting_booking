@@ -20,6 +20,7 @@ export const bookingSchema = z
     end: z.string().regex(timeRe, "เลือกเวลาสิ้นสุด"),
     bookerName: z.string().trim().min(1, "กรอกชื่อผู้จอง").max(100),
     dept: z.string().trim().max(100).default(""),
+    divisionName: z.string().trim().max(100).default(""),
     phone: z.string().trim().max(30).default(""),
     title: z.string().trim().min(1, "กรอกหัวข้อประชุม").max(200),
   })

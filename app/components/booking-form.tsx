@@ -17,6 +17,7 @@ export type BookingDefaults = {
   end: string;
   bookerName?: string;
   dept?: string;
+  divisionName?: string;
   phone?: string;
   title?: string;
 };
@@ -35,7 +36,8 @@ export default function BookingForm({
   submitLabel,
   minDate,
   maxDate,
-  lockedDept,
+  lockedDivision,
+  divisionOptions = [],
 }: {
   action: (s: FormState, fd: FormData) => Promise<FormState>;
   rooms: Room[];
@@ -43,8 +45,9 @@ export default function BookingForm({
   submitLabel: string;
   minDate: string;
   maxDate: string;
-  // กองที่ login: แผนกถูกล็อกเป็นชื่อกอง แก้ไม่ได้ (เซิร์ฟเวอร์บังคับซ้ำอีกชั้น)
-  lockedDept?: string;
+  // กองที่ login: ช่อง "กอง" ถูกล็อกเป็นชื่อกองตัวเอง แก้ไม่ได้ (เซิร์ฟเวอร์บังคับซ้ำอีกชั้น) ส่วนแอดมินกรอกเองได้
+  lockedDivision?: string;
+  divisionOptions?: string[];
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const [roomId, setRoomId] = useState(defaults.roomId ?? rooms[0]?.id);
@@ -57,7 +60,7 @@ export default function BookingForm({
   const [custom, setCustom] = useState(false);
   const fe = state?.fieldErrors ?? {};
   // ถ้าบันทึกไม่สำเร็จ ใช้ค่าที่ผู้ใช้เพิ่งกรอก (React จะรีเซ็ตช่องที่ไม่ได้ควบคุมกลับเป็นค่าเริ่มต้น)
-  const val = (k: "title" | "bookerName" | "dept" | "phone") => state?.values?.[k] ?? defaults[k];
+  const val = (k: "title" | "bookerName" | "dept" | "divisionName" | "phone") => state?.values?.[k] ?? defaults[k];
   const err = (k: string) => (fe[k] ? <p className="mt-1 text-xs font-medium text-red-600">{fe[k]}</p> : null);
 
   const open = OPEN_HOUR * 60;
@@ -285,13 +288,34 @@ export default function BookingForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="field-label">แผนก</span>
-          {lockedDept ? (
-            <input name="dept" value={lockedDept} readOnly className="input bg-slate-100 text-slate-600" />
+          <span className="field-label">กอง</span>
+          {lockedDivision ? (
+            <input name="divisionName" value={lockedDivision} readOnly className="input bg-slate-100 text-slate-600" />
           ) : (
-            <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น ฝ่ายบัญชี" className="input" />
+            <>
+              <input
+                name="divisionName"
+                defaultValue={val("divisionName")}
+                maxLength={100}
+                list="division-options"
+                placeholder="เช่น กองบัญชี (กรอกเอง ถ้ากองอื่นมาจอง)"
+                className="input"
+              />
+              <datalist id="division-options">
+                {divisionOptions.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
+            </>
           )}
         </label>
+        <label className="block">
+          <span className="field-label">แผนก</span>
+          <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น ฝ่ายบัญชี" className="input" />
+        </label>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="field-label">เบอร์ต่อ / เบอร์โทร</span>
           <input name="phone" type="tel" inputMode="tel" defaultValue={val("phone")} maxLength={30} placeholder="เช่น 1234" className="input" />

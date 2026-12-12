@@ -44,7 +44,7 @@ async function main() {
 
       // ลองจองซ้อนจริง: ต้องถูกปฏิเสธ
       const room = await prisma.room.create({ data: { name: "t", capacity: 1, equipment: "" } });
-      const base = { roomId: room.id, bookerName: "a", dept: "", phone: "", title: "t" };
+      const base = { roomId: room.id, bookerName: "a", dept: "", divisionName: "", phone: "", title: "t" };
       const t0 = new Date("2030-01-01T02:00:00Z");
       const t1 = new Date("2030-01-01T03:00:00Z");
       await prisma.booking.create({ data: { ...base, startsAt: t0, endsAt: t1 } });

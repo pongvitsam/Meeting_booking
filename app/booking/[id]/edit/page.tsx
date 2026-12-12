@@ -42,11 +42,15 @@ export default async function EditPage({ params }: { params: Promise<{ id: strin
           start: s.time,
           end: e.time,
           bookerName: b.bookerName,
-          dept: session?.role === "division" ? session.divisionName : b.dept,
+          dept: b.dept,
+          divisionName: session?.role === "division" ? session.divisionName : b.divisionName,
           phone: b.phone,
           title: b.title,
         }}
-        lockedDept={session?.role === "division" ? session.divisionName : undefined}
+        lockedDivision={session?.role === "division" ? session.divisionName : undefined}
+        divisionOptions={
+          session?.role === "admin" ? (await prisma.division.findMany({ orderBy: { name: "asc" }, select: { name: true } })).map((d) => d.name) : []
+        }
         submitLabel="บันทึกการแก้ไข"
       />
     </div>

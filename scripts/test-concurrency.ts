@@ -16,6 +16,7 @@ async function main() {
     end: "14:00",
     bookerName: "ทดสอบ",
     dept: "",
+    divisionName: "",
     phone: "",
     title: "concurrency-test",
   };

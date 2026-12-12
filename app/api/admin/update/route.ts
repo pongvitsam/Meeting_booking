@@ -21,6 +21,9 @@ export async function POST(req: Request) {
   if (origin && new URL(origin).host !== req.headers.get("host")) {
     return NextResponse.json({ ok: false, message: "forbidden" }, { status: 403, headers: noStore });
   }
-  const r = await startUpdate();
+  // body (ถ้ามี): { version: "0.4.1" } = ติดตั้ง/ย้อนกลับเป็นเวอร์ชันนั้น ไม่มี = เวอร์ชันล่าสุด
+  const body = (await req.json().catch(() => null)) as { version?: unknown } | null;
+  const version = typeof body?.version === "string" ? body.version : null;
+  const r = await startUpdate(version);
   return NextResponse.json(r, { status: r.ok ? 200 : 409, headers: noStore });
 }
