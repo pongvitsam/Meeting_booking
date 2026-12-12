@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
 import { sessionKey } from "./session-key";
-import { REMEMBER_AGE, isAdmin } from "./admin-auth";
+import { REMEMBER_AGE, getAdminId } from "./admin-auth";
 
 const COOKIE = "mb_user";
 const SHORT_AGE = 60 * 60 * 12;
@@ -32,7 +32,7 @@ export async function destroyDivisionSession() {
 
 // ตรวจกับฐานข้อมูลทุกครั้ง: กองถูกลบหรือเปลี่ยนรหัสผ่านแล้ว session เดิมใช้ไม่ได้ทันที
 export async function getSession(): Promise<Session | null> {
-  if (await isAdmin()) return { role: "admin" };
+  if ((await getAdminId()) !== null) return { role: "admin" };
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {

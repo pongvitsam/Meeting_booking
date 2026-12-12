@@ -16,6 +16,7 @@ function EyeIcon({ off }: { off: boolean }) {
 }
 
 const noop = () => () => {};
+type Saved = { who: string; username: string; password: string };
 function readSaved(): string | null {
   try {
     return localStorage.getItem(KEY);
@@ -27,10 +28,12 @@ function readSaved(): string | null {
 export default function LoginForm({ divisions }: { divisions: { id: number; name: string }[] }) {
   // อ่านค่าที่จดจำไว้ในเครื่องนี้ (ฝั่งเซิร์ฟเวอร์ได้ null จึงไม่เกิด hydration mismatch)
   const savedRaw = useSyncExternalStore(noop, readSaved, () => null);
-  const saved = (() => {
+  const saved: Saved | null = (() => {
     try {
-      const v = JSON.parse(savedRaw ?? "null") as { who?: unknown; password?: unknown } | null;
-      return v && typeof v.who === "string" && typeof v.password === "string" ? { who: v.who, password: v.password } : null;
+      const v = JSON.parse(savedRaw ?? "null") as Partial<Record<keyof Saved, unknown>> | null;
+      return v && typeof v.who === "string" && typeof v.password === "string"
+        ? { who: v.who, username: typeof v.username === "string" ? v.username : "", password: v.password }
+        : null;
     } catch {
       return null;
     }
@@ -43,17 +46,19 @@ function LoginFields({
   saved,
 }: {
   divisions: { id: number; name: string }[];
-  saved: { who: string; password: string } | null;
+  saved: Saved | null;
 }) {
   const [state, action, pending] = useActionState(loginAction, undefined);
   const [who, setWho] = useState(saved?.who ?? "");
+  const [username, setUsername] = useState(saved?.username ?? "");
   const [password, setPassword] = useState(saved?.password ?? "");
   const [remember, setRemember] = useState(saved !== null);
   const [show, setShow] = useState(false);
+  const isAdminLogin = who === "admin";
 
   function persist() {
     try {
-      if (remember) localStorage.setItem(KEY, JSON.stringify({ who, password }));
+      if (remember) localStorage.setItem(KEY, JSON.stringify({ who, username, password }));
       else localStorage.removeItem(KEY);
     } catch {}
   }
@@ -76,6 +81,21 @@ function LoginFields({
           <span className="mt-1.5 block text-xs text-amber-700">ยังไม่มีกองในระบบ ให้แอดมินเข้าสู่ระบบแล้วเพิ่มกองก่อน</span>
         )}
       </label>
+
+      {isAdminLogin && (
+        <label className="block">
+          <span className="field-label">ชื่อผู้ใช้แอดมิน</span>
+          <input
+            name="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            required
+            autoComplete="username"
+            placeholder="ชื่อผู้ใช้แอดมิน"
+            className="input"
+          />
+        </label>
+      )}
 
       <label className="block">
         <span className="field-label">รหัสผ่าน</span>

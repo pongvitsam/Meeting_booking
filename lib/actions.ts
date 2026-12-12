@@ -8,14 +8,17 @@ import { OverlapError, cancelBooking, createBooking, updateBooking } from "./boo
 import { bookingSchema, isInPast, roomSchema } from "./validators";
 import { toBangkokParts } from "./time";
 import {
+  BOOTSTRAP_ADMIN_USERNAME,
   checkAdminPassword,
   createAdminSession,
   destroyAdminSession,
+  getAdminId,
   isAdmin,
 } from "./admin-auth";
 import { buildLog, clientIp, diffBooking } from "./booking-log";
 import { canModify, createDivisionSession, destroyDivisionSession, getSession, type Session } from "./user-auth";
 import { hashPassword, verifyPassword } from "./password";
+import { encryptSecret } from "./secret-box";
 import { backupBeforeDelete } from "./db-backup";
 import { cleanupRange } from "./cleanup";
 
@@ -139,18 +142,25 @@ export async function cancelBookingAction(fd: FormData) {
 
 const BAD_LOGIN = "กองหรือรหัสผ่านไม่ถูกต้อง";
 
-// หน้า login เดียวของทั้งระบบ: เลือกกอง (หรือ "แอดมิน") + รหัสผ่าน
+// หน้า login เดียวของทั้งระบบ: เลือกกอง (หรือ "แอดมิน") + รหัสผ่าน (แอดมินต้องกรอกชื่อผู้ใช้ด้วย)
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
   const who = str(fd, "who");
   const password = str(fd, "password");
   const remember = str(fd, "remember") === "on";
 
   if (who === "admin") {
-    if (!checkAdminPassword(password)) {
+    const username = str(fd, "username").trim();
+    if (!username) return { error: "กรุณากรอกชื่อผู้ใช้แอดมิน" };
+    let admin = await prisma.admin.findUnique({ where: { username } });
+    // ยังไม่มีแอดมินในระบบเลย: ใช้ ADMIN_PASSWORD สร้างแอดมินคนแรก (ชื่อ admin) ครั้งเดียว
+    if (!admin && username === BOOTSTRAP_ADMIN_USERNAME && (await prisma.admin.count()) === 0 && checkAdminPassword(password)) {
+      admin = await prisma.admin.create({ data: { username, passwordHash: hashPassword(password) } });
+    }
+    if (!admin || !verifyPassword(password, admin.passwordHash)) {
       return { error: BAD_LOGIN };
     }
     await destroyDivisionSession();
-    await createAdminSession(remember);
+    await createAdminSession(admin, remember);
   } else {
     const id = Number(who);
     const div = Number.isInteger(id) ? await prisma.division.findUnique({ where: { id } }) : null;
@@ -208,7 +218,13 @@ export async function addDivisionAction(_: FormState, fd: FormData): Promise<For
   const parsed = divisionSchema.safeParse({ name: str(fd, "name"), password: str(fd, "password") });
   if (!parsed.success) return zodState(parsed.error);
   try {
-    await prisma.division.create({ data: { name: parsed.data.name, passwordHash: hashPassword(parsed.data.password) } });
+    await prisma.division.create({
+      data: {
+        name: parsed.data.name,
+        passwordHash: hashPassword(parsed.data.password),
+        passwordEnc: encryptSecret(parsed.data.password),
+      },
+    });
   } catch {
     return { error: "เพิ่มไม่สำเร็จ (ชื่อกองอาจซ้ำ)" };
   }
@@ -225,7 +241,7 @@ export async function resetDivisionPasswordAction(_: FormState, fd: FormData): P
     // tokenVersion เพิ่มขึ้น: ทุกเครื่องของกองนั้นที่ login ค้างไว้จะถูกให้ login ใหม่
     await prisma.division.update({
       where: { id },
-      data: { passwordHash: hashPassword(parsed.data), tokenVersion: { increment: 1 } },
+      data: { passwordHash: hashPassword(parsed.data), passwordEnc: encryptSecret(parsed.data), tokenVersion: { increment: 1 } },
     });
   } catch {
     return { error: "ไม่พบกองนี้" };
@@ -239,6 +255,65 @@ export async function deleteDivisionAction(fd: FormData) {
   const id = Number(str(fd, "id"));
   if (Number.isInteger(id)) await prisma.division.deleteMany({ where: { id } });
   revalidatePath("/admin/divisions");
+}
+
+// ---------- แอดมิน: จัดการแอดมิน ----------
+
+const adminSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, "ชื่อผู้ใช้อย่างน้อย 2 ตัวอักษร")
+    .max(50)
+    .regex(/^[A-Za-z0-9._-]+$/, "ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 . _ -"),
+});
+
+export async function addAdminAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getAdminId())) return { error: "ไม่มีสิทธิ์" };
+  const user = adminSchema.safeParse({ username: str(fd, "username") });
+  if (!user.success) return zodState(user.error);
+  const pw = divisionSchema.shape.password.safeParse(str(fd, "password"));
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  try {
+    await prisma.admin.create({ data: { username: user.data.username, passwordHash: hashPassword(pw.data) } });
+  } catch {
+    return { error: "เพิ่มไม่สำเร็จ (ชื่อผู้ใช้นี้มีอยู่แล้ว)" };
+  }
+  revalidatePath("/admin/admins");
+  return { ok: `เพิ่มแอดมิน "${user.data.username}" แล้ว` };
+}
+
+// ตั้งรหัสผ่านใหม่ให้แอดมินคนใดก็ได้ (รวมถึงตัวเอง) ถ้าเป็นตัวเองจะถูกออกจากระบบ
+export async function resetAdminPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await getAdminId())) return { error: "ไม่มีสิทธิ์" };
+  const id = Number(str(fd, "id"));
+  const pw = divisionSchema.shape.password.safeParse(str(fd, "password"));
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  try {
+    // tokenVersion เพิ่มขึ้น: session ของแอดมินคนนั้นทุกเครื่องจะใช้ไม่ได้ ต้อง login ใหม่
+    await prisma.admin.update({
+      where: { id },
+      data: { passwordHash: hashPassword(pw.data), tokenVersion: { increment: 1 } },
+    });
+  } catch {
+    return { error: "ไม่พบแอดมินคนนี้" };
+  }
+  revalidatePath("/admin/admins");
+  return { ok: "เปลี่ยนรหัสผ่านแล้ว" };
+}
+
+// ลบแอดมิน: ลบตัวเองไม่ได้ และต้องเหลือแอดมินอย่างน้อย 1 คนเสมอ
+export async function deleteAdminAction(_: FormState, fd: FormData): Promise<FormState> {
+  const self = await getAdminId();
+  if (!self) return { error: "ไม่มีสิทธิ์" };
+  const id = Number(str(fd, "id"));
+  if (!Number.isInteger(id)) return { error: "ไม่พบแอดมินคนนี้" };
+  if (id === self) return { error: "ลบบัญชีของตัวเองไม่ได้" };
+  const count = await prisma.admin.count();
+  if (count <= 1) return { error: "ต้องเหลือแอดมินอย่างน้อย 1 คน" };
+  const { count: deleted } = await prisma.admin.deleteMany({ where: { id } });
+  revalidatePath("/admin/admins");
+  return deleted ? { ok: "ลบแอดมินแล้ว" } : { error: "ไม่พบแอดมินคนนี้" };
 }
 
 // ---------- แอดมิน: ลบข้อมูลย้อนหลัง ----------

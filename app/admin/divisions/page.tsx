@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-auth";
+import { decryptSecret } from "@/lib/secret-box";
 import DivisionsPanel from "./divisions-panel";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,15 @@ export default async function AdminDivisions() {
           แต่ละกองมีรหัสผ่านชุดเดียว ใช้เข้าสู่ระบบและแก้ไข/ยกเลิกได้เฉพาะการจองของกองตัวเอง
         </p>
       </div>
-      <DivisionsPanel divisions={divisions.map((d) => ({ id: d.id, name: d.name, bookings: d._count.bookings }))} />
+      <DivisionsPanel
+        divisions={divisions.map((d) => ({
+          id: d.id,
+          name: d.name,
+          bookings: d._count.bookings,
+          // null = กองเก่าที่ยังไม่เคยตั้งรหัสใหม่ จึงดูรหัสไม่ได้
+          password: d.passwordEnc ? decryptSecret(d.passwordEnc) : null,
+        }))}
+      />
     </div>
   );
 }

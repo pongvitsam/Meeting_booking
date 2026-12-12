@@ -47,6 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/admin/bookings" className={navLink}>การจองทั้งหมด</Link>
                 <Link href="/admin/logs" className={navLink}>ประวัติการจอง/แก้ไข</Link>
                 <Link href="/admin/divisions" className={navLink}>จัดการกอง</Link>
+                <Link href="/admin/admins" className={navLink}>จัดการแอดมิน</Link>
                 <Link href="/admin/rooms" className={navLink}>ตั้งค่าห้อง</Link>
                 <Link href="/admin/cleanup" className={navLink}>ลบข้อมูล</Link>
                 <Link href="/admin/update" className={navLink}>อัปเดตระบบ</Link>

@@ -46,6 +46,8 @@ model Division {
   id           Int       @id @default(autoincrement())
   name         String    @unique
   passwordHash String    @map("password_hash")
+  // รหัสผ่านแบบเข้ารหัสถอดได้ ให้แอดมินดูได้ (null = กองเก่าที่ยังไม่เคยตั้งรหัสใหม่)
+  passwordEnc  String?   @map("password_enc")
   // เพิ่มเมื่อเปลี่ยนรหัสผ่าน เพื่อให้ session เดิมของกองนั้นหมดอายุ
   tokenVersion Int       @default(0) @map("token_version")
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -68,4 +70,16 @@ model BookingLog {
 
   @@index([createdAt])
   @@map("booking_logs")
+}
+
+// แอดมินหลายคน แต่ละคนมีชื่อผู้ใช้และรหัสผ่านของตัวเอง (แอดมินคนอื่นเป็นผู้เพิ่ม/ลบ/ตั้งรหัสผ่าน)
+model Admin {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String   @map("password_hash")
+  // เพิ่มเมื่อเปลี่ยนรหัสผ่าน เพื่อให้ session เดิมของแอดมินคนนั้นหมดอายุ
+  tokenVersion Int      @default(0) @map("token_version")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("admins")
 }

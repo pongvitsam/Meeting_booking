@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { addDivisionAction, deleteDivisionAction, resetDivisionPasswordAction, type FormState } from "@/lib/actions";
 
-type Division = { id: number; name: string; bookings: number };
+type Division = { id: number; name: string; bookings: number; password: string | null };
 
 function AddForm() {
   const [state, action, pending] = useActionState(addDivisionAction, undefined);
@@ -38,8 +38,24 @@ function AddForm() {
         </label>
       </div>
       <button disabled={pending} className="btn-primary">{pending ? "กำลังเพิ่ม…" : "+ เพิ่มกอง"}</button>
-      <p className="text-xs text-slate-400">รหัสผ่านเก็บแบบเข้ารหัส ดูย้อนหลังไม่ได้ ถ้าลืมให้ตั้งรหัสใหม่</p>
+      <p className="text-xs text-slate-400">รหัสผ่านเก็บแบบเข้ารหัส แอดมินดูได้ที่รายการกองด้านล่าง</p>
     </form>
+  );
+}
+
+function PasswordView({ password }: { password: string | null }) {
+  const [show, setShow] = useState(false);
+  if (password === null) {
+    return <p className="mt-1 text-xs text-amber-700">ยังไม่ทราบรหัสผ่าน (กองเก่า) กด เปลี่ยนรหัสผ่าน เพื่อตั้งใหม่แล้วจะดูได้</p>;
+  }
+  return (
+    <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
+      <span>รหัสผ่าน:</span>
+      <code className="rounded bg-slate-100 px-2 py-0.5">{show ? password : "••••••"}</code>
+      <button type="button" className="text-xs font-medium text-indigo-600 underline" onClick={() => setShow((v) => !v)}>
+        {show ? "ซ่อน" : "แสดง"}
+      </button>
+    </p>
   );
 }
 
@@ -53,6 +69,7 @@ function Row({ d }: { d: Division }) {
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{d.name}</p>
           <p className="text-xs text-slate-500">การจองทั้งหมด {d.bookings} รายการ</p>
+          <PasswordView password={d.password} />
         </div>
         <button type="button" className="btn-secondary" onClick={() => setOpen((v) => !v)}>เปลี่ยนรหัสผ่าน</button>
         {confirmDelete ? (
