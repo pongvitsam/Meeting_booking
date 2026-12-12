@@ -59,6 +59,7 @@ async function clearMock() {
 async function seed(month: string) {
   const [y, m] = month.split("-").map(Number);
   const room = await prisma.room.findFirstOrThrow({ where: { active: true }, orderBy: { id: "asc" } });
+  const divisions = await prisma.division.findMany({ orderBy: { id: "asc" } }); // ใช้กองที่มีอยู่จริง (ไม่มี = เว้นช่องกัน)
   const rand = rng(y * 100 + m);
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const slots = [8 * 60, 9 * 60, 10 * 60, 11 * 60, 13 * 60, 14 * 60, 15 * 60, 16 * 60];
@@ -78,6 +79,7 @@ async function seed(month: string) {
       if (used.some(([s, e]) => start < e && end > s)) continue;
       used.push([start, end]);
       const p = PEOPLE[Math.floor(rand() * PEOPLE.length)];
+      const div = divisions.length ? divisions[Math.floor(rand() * divisions.length)] : null;
       const t = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
       try {
         await prisma.booking.create({
@@ -85,6 +87,8 @@ async function seed(month: string) {
             roomId: room.id,
             bookerName: p.name,
             dept: p.dept,
+            divisionId: div?.id ?? null,
+            divisionName: div?.name ?? "",
             phone: p.phone,
             title: TITLES[Math.floor(rand() * TITLES.length)],
             startsAt: bangkokToDate(date, t(start)),

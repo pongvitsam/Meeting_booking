@@ -311,7 +311,7 @@ export default function BookingForm({
         </label>
         <label className="block">
           <span className="field-label">แผนก</span>
-          <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น ฝ่ายบัญชี" className="input" />
+          <input name="dept" defaultValue={val("dept")} maxLength={100} placeholder="เช่น แผนกการเงิน" className="input" />
         </label>
       </div>
 
