@@ -48,38 +48,49 @@ function isNewer(latest: string, current: string): boolean {
   return false;
 }
 
-async function fetchLatest(): Promise<{ version: string | null; error: string | null }> {
+// เรียก GitHub ครั้งเดียวต่อรอบ และจำผลไว้ 5 นาที: ไม่ใส่ token จะถูกจำกัด 60 ครั้ง/ชั่วโมง/IP (เครื่องในออฟฟิศที่ใช้ IP ร่วมกันเต็มง่าย → 403)
+// ถ้าเรียกไม่ได้แต่เคยได้ผลมาก่อน ใช้ผลเดิมแทน; มีไฟล์ update.token (token แบบอ่านอย่างเดียว) จะแนบไปด้วย ได้โควตา 5,000 ครั้ง/ชั่วโมง
+type Releases = { versions: string[]; latest: string | null; error: string | null };
+let relCache: { at: number; data: Releases } | null = null;
+const REL_TTL = 5 * 60 * 1000;
+
+async function fetchReleases(): Promise<Releases> {
+  if (relCache && Date.now() - relCache.at < REL_TTL) return relCache.data;
+  const fail = (error: string): Releases =>
+    relCache ? { ...relCache.data, error: null } : { versions: [], latest: null, error };
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { "User-Agent": "meeting-booking-updater", Accept: "application/vnd.github+json" },
+    const headers: Record<string, string> = { "User-Agent": "meeting-booking-updater", Accept: "application/vnd.github+json" };
+    const token = (await readFile(path.join(ROOT, "update.token"), "utf8").catch(() => "")).replace(/\uFEFF/g, "").trim();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
+      headers,
       signal: AbortSignal.timeout(8000),
       cache: "no-store",
     });
-    if (res.status === 404) return { version: null, error: "ยังไม่มี Release บน GitHub" };
-    if (!res.ok) return { version: null, error: `GitHub ตอบ ${res.status}` };
-    const j = (await res.json()) as { tag_name?: string };
-    return { version: (j.tag_name ?? "").replace(/^v/, "") || null, error: null };
+    if (res.status === 404) return { versions: [], latest: null, error: "ยังไม่มี Release บน GitHub" };
+    if (res.status === 403 || res.status === 429)
+      return fail(`GitHub ตอบ ${res.status} (เรียกถี่เกินโควตา ลองใหม่ภายใน 1 ชั่วโมง หรือใส่ token ในไฟล์ update.token)`);
+    if (!res.ok) return fail(`GitHub ตอบ ${res.status}`);
+    const list = (await res.json()) as { tag_name?: string; draft?: boolean; prerelease?: boolean; assets?: { name?: string }[] }[];
+    const ok = list
+      .filter((r) => !r.draft && r.assets?.some((a) => a.name === "release.zip"))
+      .map((r) => ({ v: (r.tag_name ?? "").replace(/^v/, ""), pre: !!r.prerelease }))
+      .filter((r) => /^\d+\.\d+\.\d+$/.test(r.v));
+    const data: Releases = { versions: ok.map((r) => r.v), latest: ok.find((r) => !r.pre)?.v ?? null, error: null };
+    relCache = { at: Date.now(), data };
+    return data;
   } catch {
-    return { version: null, error: "เชื่อมต่อ GitHub ไม่ได้" };
+    return fail("เชื่อมต่อ GitHub ไม่ได้");
   }
 }
 
+async function fetchLatest(): Promise<{ version: string | null; error: string | null }> {
+  const r = await fetchReleases();
+  return { version: r.latest, error: r.error };
+}
+
 async function fetchVersions(): Promise<string[]> {
-  try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
-      headers: { "User-Agent": "meeting-booking-updater", Accept: "application/vnd.github+json" },
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store",
-    });
-    if (!res.ok) return [];
-    const list = (await res.json()) as { tag_name?: string; draft?: boolean; assets?: { name?: string }[] }[];
-    return list
-      .filter((r) => !r.draft && r.assets?.some((a) => a.name === "release.zip"))
-      .map((r) => (r.tag_name ?? "").replace(/^v/, ""))
-      .filter((v) => /^\d+\.\d+\.\d+$/.test(v));
-  } catch {
-    return [];
-  }
+  return (await fetchReleases()).versions;
 }
 
 async function readPin(): Promise<string | null> {
@@ -104,7 +115,7 @@ const progressPath = () => path.join(ROOT, "logs", "update-progress.json");
 
 async function readProgress(): Promise<UpdateStatus["progress"]> {
   try {
-    const j = JSON.parse((await readFile(progressPath(), "utf8")).replace(/﻿/g, "")) as { percent?: unknown; step?: unknown };
+    const j = JSON.parse((await readFile(progressPath(), "utf8")).replace(/\uFEFF/g, "")) as { percent?: unknown; step?: unknown };
     return typeof j.percent === "number" ? { percent: j.percent, step: String(j.step ?? "") } : null;
   } catch {
     return null;
