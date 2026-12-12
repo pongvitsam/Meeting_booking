@@ -83,3 +83,11 @@ model Admin {
 
   @@map("admins")
 }
+
+// ค่าตั้งค่าทั่วไปแบบ key/value ที่แอดมินแก้ได้ (เช่น ข้อความประกาศหน้าหลัก)
+model Setting {
+  key   String @id
+  value String
+
+  @@map("settings")
+}

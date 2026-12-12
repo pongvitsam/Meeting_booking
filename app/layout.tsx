@@ -56,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <span className="ml-2 hidden rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white sm:inline">
               {admin ? "แอดมิน" : session.divisionName}
             </span>
+            {!admin && <Link href="/account" className={navLink}>เปลี่ยนรหัสผ่าน</Link>}
             <form action={logoutAction}>
               <button className={navLink}>ออกจากระบบ</button>
             </form>

@@ -19,6 +19,7 @@ import { buildLog, clientIp, diffBooking } from "./booking-log";
 import { canModify, createDivisionSession, destroyDivisionSession, getSession, type Session } from "./user-auth";
 import { hashPassword, verifyPassword } from "./password";
 import { encryptSecret } from "./secret-box";
+import { setHomeNotice } from "./settings";
 import { backupBeforeDelete } from "./db-backup";
 import { cleanupRange } from "./cleanup";
 
@@ -173,6 +174,24 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   redirect("/");
 }
 
+// กองเปลี่ยนรหัสผ่านของตัวเอง (ต้องใส่รหัสเดิม) เครื่องอื่นของกองนี้จะถูกให้ login ใหม่ เครื่องนี้ต่อ session ให้
+export async function changeOwnPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const session = await getSession();
+  if (!session || session.role !== "division") return { error: "ไม่มีสิทธิ์" };
+  const pw = divisionSchema.shape.password.safeParse(str(fd, "password"));
+  if (!pw.success) return { error: pw.error.issues[0].message };
+  if (pw.data !== str(fd, "confirm")) return { error: "รหัสผ่านใหม่และยืนยันไม่ตรงกัน" };
+  const div = await prisma.division.findUnique({ where: { id: session.divisionId } });
+  if (!div || !verifyPassword(str(fd, "current"), div.passwordHash)) return { error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" };
+  const updated = await prisma.division.update({
+    where: { id: div.id },
+    data: { passwordHash: hashPassword(pw.data), passwordEnc: encryptSecret(pw.data), tokenVersion: { increment: 1 } },
+  });
+  await createDivisionSession(updated, false);
+  revalidatePath("/admin/divisions");
+  return { ok: "เปลี่ยนรหัสผ่านแล้ว" };
+}
+
 export async function logoutAction() {
   await destroyAdminSession();
   await destroyDivisionSession();
@@ -196,6 +215,15 @@ export async function saveRoomAction(_: FormState, fd: FormData): Promise<FormSt
   }
   revalidatePath("/", "layout");
   redirect("/admin/rooms?saved=1");
+}
+
+export async function saveNoticeAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
+  const notice = str(fd, "notice").trim();
+  if (notice.length > 300) return { error: "ข้อความยาวเกิน 300 ตัวอักษร" };
+  await setHomeNotice(notice);
+  revalidatePath("/", "layout");
+  return { ok: notice ? "บันทึกข้อความแล้ว" : "ซ่อนข้อความแล้ว" };
 }
 
 export async function toggleRoomAction(fd: FormData) {
