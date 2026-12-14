@@ -1,7 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { addDivisionAction, deleteDivisionAction, resetDivisionPasswordAction, type FormState } from "@/lib/actions";
+import {
+  addDivisionAction,
+  deleteDivisionAction,
+  renameDivisionAction,
+  resetDivisionPasswordAction,
+  type FormState,
+} from "@/lib/actions";
 
 type Division = { id: number; name: string; bookings: number; password: string | null };
 
@@ -62,7 +68,9 @@ function PasswordView({ password }: { password: string | null }) {
 
 function Row({ d }: { d: Division }) {
   const [state, action, pending] = useActionState<FormState, FormData>(resetDivisionPasswordAction, undefined);
+  const [renameState, renameAction, renamePending] = useActionState<FormState, FormData>(renameDivisionAction, undefined);
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <li className="space-y-3 p-4">
@@ -72,6 +80,7 @@ function Row({ d }: { d: Division }) {
           <p className="text-xs text-slate-500">การจองทั้งหมด {d.bookings} รายการ</p>
           <PasswordView password={d.password} />
         </div>
+        <button type="button" className="btn-secondary" onClick={() => setRenaming((v) => !v)}>แก้ไขชื่อ</button>
         <button type="button" className="btn-secondary" onClick={() => setOpen((v) => !v)}>เปลี่ยนรหัสผ่าน</button>
         {confirmDelete ? (
           <form action={deleteDivisionAction} className="flex items-center gap-2">
@@ -88,6 +97,21 @@ function Row({ d }: { d: Division }) {
         <p className="text-xs text-amber-700">
           การจองเดิมของกองนี้ยังอยู่ แต่จะเหลือแอดมินเท่านั้นที่แก้ไข/ยกเลิกได้ และผู้ใช้ของกองนี้จะ login ไม่ได้อีก
         </p>
+      )}
+      {renaming && (
+        <form action={renameAction} className="flex flex-wrap items-end gap-2 rounded-xl bg-slate-50 p-3">
+          <input type="hidden" name="id" value={d.id} />
+          <label className="block">
+            <span className="field-label">ชื่อกองใหม่</span>
+            <input name="name" defaultValue={d.name} required maxLength={100} autoComplete="off" className="input" />
+          </label>
+          <button disabled={renamePending} className="btn-primary">บันทึก</button>
+          <p className="basis-full text-xs text-slate-500">
+            การจองเดิมของกองนี้จะแสดงชื่อใหม่ด้วย ไม่ต้อง login ใหม่ ส่วนประวัติการจอง/แก้ไขเก่าคงชื่อเดิมไว้
+          </p>
+          {renameState?.error && <p className="alert-err basis-full">{renameState.error}</p>}
+          {renameState?.ok && <p className="alert-ok basis-full">{renameState.ok}</p>}
+        </form>
       )}
       {open && (
         <form action={action} className="flex flex-wrap items-end gap-2 rounded-xl bg-slate-50 p-3">

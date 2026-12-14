@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { changeOwnPasswordAction } from "@/lib/actions";
+import PasswordInput from "../components/password-input";
 
 export default function PasswordForm() {
   const [state, action, pending] = useActionState(changeOwnPasswordAction, undefined);
@@ -11,15 +12,15 @@ export default function PasswordForm() {
       {state?.ok && <p className="alert-ok">{state.ok}</p>}
       <label className="block">
         <span className="field-label">รหัสผ่านปัจจุบัน</span>
-        <input name="current" type="password" required autoComplete="current-password" className="input" />
+        <PasswordInput name="current" required autoComplete="current-password" />
       </label>
       <label className="block">
         <span className="field-label">รหัสผ่านใหม่</span>
-        <input name="password" type="password" required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
+        <PasswordInput name="password" required minLength={4} maxLength={100} autoComplete="new-password" />
       </label>
       <label className="block">
         <span className="field-label">ยืนยันรหัสผ่านใหม่</span>
-        <input name="confirm" type="password" required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
+        <PasswordInput name="confirm" required minLength={4} maxLength={100} autoComplete="new-password" />
       </label>
       <button disabled={pending} className="btn-primary">{pending ? "กำลังบันทึก…" : "เปลี่ยนรหัสผ่าน"}</button>
       <p className="text-xs text-slate-400">แอดมินสามารถดูรหัสผ่านของกองได้</p>

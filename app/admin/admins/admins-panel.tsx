@@ -7,6 +7,7 @@ import {
   resetAdminPasswordAction,
   type FormState,
 } from "@/lib/actions";
+import PasswordInput from "../../components/password-input";
 
 type Admin = { id: number; username: string; createdAt: string; password: string | null };
 
@@ -25,7 +26,7 @@ function AddForm() {
         </label>
         <label className="block">
           <span className="field-label">รหัสผ่าน</span>
-          <input name="password" type="password" defaultValue={state?.values?.password} required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
+          <PasswordInput name="password" defaultValue={state?.values?.password} required minLength={4} maxLength={100} autoComplete="new-password" />
         </label>
       </div>
       <button disabled={pending} className="btn-primary">{pending ? "กำลังเพิ่ม…" : "+ เพิ่มแอดมิน"}</button>
@@ -84,7 +85,7 @@ function Row({ a, isSelf, canDelete }: { a: Admin; isSelf: boolean; canDelete: b
           <input type="hidden" name="id" value={a.id} />
           <label className="block">
             <span className="field-label">รหัสผ่านใหม่</span>
-            <input name="password" type="password" required minLength={4} maxLength={100} autoComplete="new-password" className="input" />
+            <PasswordInput name="password" required minLength={4} maxLength={100} autoComplete="new-password" />
           </label>
           <button disabled={resetPending} className="btn-primary">บันทึก</button>
           <p className="basis-full text-xs text-slate-500">

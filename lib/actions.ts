@@ -266,6 +266,26 @@ export async function addDivisionAction(_: FormState, fd: FormData): Promise<For
   return { ok: `เพิ่มกอง "${parsed.data.name}" แล้ว` };
 }
 
+// เปลี่ยนชื่อกอง: อัปเดตชื่อที่เก็บซ้ำไว้ในการจองเดิมของกองนี้ด้วย ปฏิทินจะแสดงชื่อใหม่ทันที
+// (session ผูกกับ id ของกอง จึงไม่ต้อง login ใหม่ ส่วนประวัติ log เก่าคงชื่อเดิมไว้ตามที่บันทึกตอนนั้น)
+export async function renameDivisionAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
+  const id = Number(str(fd, "id"));
+  if (!Number.isInteger(id)) return { error: "ไม่พบกองนี้" };
+  const parsed = divisionSchema.shape.name.safeParse(str(fd, "name"));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  try {
+    await prisma.$transaction([
+      prisma.division.update({ where: { id }, data: { name: parsed.data } }),
+      prisma.booking.updateMany({ where: { divisionId: id }, data: { divisionName: parsed.data } }),
+    ]);
+  } catch {
+    return { error: "เปลี่ยนชื่อไม่สำเร็จ (ชื่อกองอาจซ้ำ หรือไม่พบกองนี้)" };
+  }
+  revalidatePath("/", "layout");
+  return { ok: `เปลี่ยนชื่อเป็น "${parsed.data}" แล้ว` };
+}
+
 export async function resetDivisionPasswordAction(_: FormState, fd: FormData): Promise<FormState> {
   if (!(await isAdmin())) return { error: "ไม่มีสิทธิ์" };
   const id = Number(str(fd, "id"));

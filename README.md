@@ -76,6 +76,16 @@ C:\MeetingBooking\restore.ps1 -From C:\MeetingBooking\backup\meeting_booking_202
 ```
 สคริปต์หยุดเว็บ เก็บฐานข้อมูลปัจจุบันไว้เป็น `before-restore_*.db` แล้วทับด้วยไฟล์สำรองและเริ่มเว็บใหม่
 
+## แอดมินลืมรหัสผ่าน
+
+- มีแอดมินคนอื่นอยู่: ให้เข้าเมนู "จัดการแอดมิน" แล้วกด "เปลี่ยนรหัสผ่าน" ให้คนที่ลืม (แนะนำให้มีแอดมินสำรองอย่างน้อย 2 คน)
+- ไม่มีใครช่วยได้: รันบนเครื่องเซิร์ฟเวอร์ (PowerShell แบบ administrator) สคริปต์จะสำรองฐานข้อมูลก่อน แล้วถามรหัสใหม่ ไม่ต้องหยุดเว็บ
+```powershell
+C:\MeetingBooking\app\reset-admin.ps1                    # ตั้งรหัสใหม่ให้ชื่อ admin
+C:\MeetingBooking\app\reset-admin.ps1 -Username somchai  # ตั้งให้แอดมินคนอื่น (ถ้ายังไม่มีจะสร้างให้)
+```
+- อย่าเปลี่ยน `SESSION_SECRET` ใน `.env` เพราะรหัสที่เก็บแบบเข้ารหัสไว้ให้แอดมินดูจะถอดไม่ได้ทั้งหมด
+
 ## คำสั่งที่ใช้บ่อย (PowerShell แบบ administrator)
 
 ```powershell
