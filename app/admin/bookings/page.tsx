@@ -26,7 +26,7 @@ export default async function AdminBookings() {
         <p className="text-sm text-slate-500">{bookings.length} รายการ</p>
       </div>
       <form action="/api/admin/export" method="get" className="card flex flex-wrap items-end gap-3 p-4">
-        <div className="w-full text-sm font-semibold">ส่งออกสรุปการจองรายเดือน (ไฟล์ CSV เปิดด้วย Excel)</div>
+        <div className="w-full text-sm font-semibold">ส่งออกสรุปการจองรายเดือน (ไฟล์ CSV เปิดด้วย Excel) · <Link href="/admin/summary" className="text-indigo-700 hover:underline">ดูสรุปเป็นตารางรายเดือน</Link></div>
         <label className="block">
           <span className="field-label">เดือน</span>
           <select name="m" defaultValue={tm} className="input">
@@ -39,7 +39,7 @@ export default async function AdminBookings() {
             {years.map((y) => <option key={y} value={y}>{toBE(y)}</option>)}
           </select>
         </label>
-        <button name="type" value="summary" className="btn-primary">ดาวน์โหลดสรุปตามกอง</button>
+        <button name="type" value="summary" className="btn-primary">ดาวน์โหลดสรุป (ตารางรายวัน + ตามกอง)</button>
         <button name="type" value="detail" className="btn-secondary">ดาวน์โหลดรายละเอียดทุกการจอง</button>
       </form>
       <div className="card overflow-x-auto">

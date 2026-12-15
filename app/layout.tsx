@@ -33,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="th">
       <body className={`${font.className} min-h-screen antialiased`}>
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-indigo-700 to-violet-700 shadow-md">
+        <header className="print:hidden sticky top-0 z-30 bg-gradient-to-r from-indigo-700 to-violet-700 shadow-md">
           <nav className="mx-auto flex max-w-7xl flex-wrap items-center gap-1 px-4 py-2.5">
             <Link href="/" className="mr-3 flex items-center gap-2 text-lg font-bold text-white">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-white/20 text-base">📅</span>
@@ -45,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             {admin ? (
               <>
                 <Link href="/admin/bookings" className={navLink}>การจองทั้งหมด</Link>
+                <Link href="/admin/summary" className={navLink}>สรุปรายเดือน</Link>
                 <Link href="/admin/logs" className={navLink}>ประวัติการจอง/แก้ไข</Link>
                 <Link href="/admin/divisions" className={navLink}>จัดการกอง</Link>
                 <Link href="/admin/admins" className={navLink}>จัดการแอดมิน</Link>
@@ -71,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </nav>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
-        <footer className="mx-auto max-w-7xl px-4 pb-6 text-center text-xs text-slate-400">
+        <footer className="print:hidden mx-auto max-w-7xl px-4 pb-6 text-center text-xs text-slate-400">
           ระบบจองห้องประชุม v{process.env.APP_VERSION} Organized by Pongvitsam
         </footer>
       </body>
