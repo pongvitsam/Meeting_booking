@@ -29,6 +29,7 @@ New-Item -ItemType Directory -Force "$out\.next" | Out-Null
 Copy-Item -Recurse .next\static "$out\.next\static"
 if (Test-Path public) { Copy-Item -Recurse public "$out\public" }
 Copy-Item -Recurse prisma "$out\prisma"
+if (Test-Path manuals) { Copy-Item -Recurse manuals "$out\manuals" }
 Remove-Item -Force "$out\prisma\*.db*" -ErrorAction SilentlyContinue
 Remove-Item -Force "$out\.env*" -ErrorAction SilentlyContinue
 

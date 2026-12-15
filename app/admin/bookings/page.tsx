@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { isAdmin } from "@/lib/admin-auth";
 import { cancelBookingAction } from "@/lib/actions";
-import { fmtTime, toBangkokParts } from "@/lib/time";
-import { formatThaiDate } from "@/lib/thai";
+import { fmtTime, toBangkokParts, todayBangkok } from "@/lib/time";
+import { THAI_MONTHS, formatThaiDate, toBE } from "@/lib/thai";
 import CancelButton from "../../components/cancel-button";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +17,31 @@ export default async function AdminBookings() {
     orderBy: { startsAt: "asc" },
     take: 200,
   });
+  const [ty, tm] = todayBangkok().split("-").map(Number);
+  const years = [ty - 2, ty - 1, ty, ty + 1];
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div>
         <h1 className="text-2xl font-bold">การจองที่กำลังจะมาถึง</h1>
         <p className="text-sm text-slate-500">{bookings.length} รายการ</p>
       </div>
+      <form action="/api/admin/export" method="get" className="card flex flex-wrap items-end gap-3 p-4">
+        <div className="w-full text-sm font-semibold">ส่งออกสรุปการจองรายเดือน (ไฟล์ CSV เปิดด้วย Excel)</div>
+        <label className="block">
+          <span className="field-label">เดือน</span>
+          <select name="m" defaultValue={tm} className="input">
+            {THAI_MONTHS.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}
+          </select>
+        </label>
+        <label className="block">
+          <span className="field-label">ปี (พ.ศ.)</span>
+          <select name="y" defaultValue={ty} className="input">
+            {years.map((y) => <option key={y} value={y}>{toBE(y)}</option>)}
+          </select>
+        </label>
+        <button name="type" value="summary" className="btn-primary">ดาวน์โหลดสรุปตามกอง</button>
+        <button name="type" value="detail" className="btn-secondary">ดาวน์โหลดรายละเอียดทุกการจอง</button>
+      </form>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
