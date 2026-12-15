@@ -298,7 +298,7 @@ export default function BookingForm({
                 defaultValue={val("divisionName")}
                 maxLength={100}
                 list="division-options"
-                placeholder="เช่น กองบัญชี (กรอกเอง ถ้ากองอื่นมาจอง)"
+                placeholder="เลือกจากรายการ หรือกรอกเอง"
                 className="input"
               />
               <datalist id="division-options">
@@ -306,6 +306,9 @@ export default function BookingForm({
                   <option key={n} value={n} />
                 ))}
               </datalist>
+              <span className="mt-1 block text-xs text-slate-500">
+                เลือกกองที่มีบัญชีผู้ใช้ เพื่อให้กองนั้นแก้ไข/ยกเลิกการจองนี้เองได้ (ถ้ากรอกชื่ออื่น จะแก้ได้เฉพาะแอดมิน)
+              </span>
             </>
           )}
         </label>

@@ -74,6 +74,12 @@ function withDept(session: Session, fd: FormData) {
   return parsed;
 }
 
+// แอดมินจองให้กอง: ถ้าชื่อกองตรงกับกองที่มีบัญชีผู้ใช้ ให้กองนั้นเป็นเจ้าของการจอง (แก้ไข/ยกเลิกเองได้) ไม่ตรง = ไม่มีเจ้าของ (แก้ได้เฉพาะแอดมิน)
+async function divisionIdByName(name: string): Promise<number | null> {
+  if (!name) return null;
+  return (await prisma.division.findUnique({ where: { name }, select: { id: true } }))?.id ?? null;
+}
+
 export async function createBookingAction(_: FormState, fd: FormData): Promise<FormState> {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -85,10 +91,14 @@ export async function createBookingAction(_: FormState, fd: FormData): Promise<F
   let id: number;
   try {
     id = (
-      await createBooking(parsed.data, session.role === "division" ? session.divisionId : null, {
-        actorName: actorLabel(session, parsed.data.bookerName),
-        actorIp: await clientIp(),
-      })
+      await createBooking(
+        parsed.data,
+        session.role === "division" ? session.divisionId : await divisionIdByName(parsed.data.divisionName),
+        {
+          actorName: actorLabel(session, parsed.data.bookerName),
+          actorIp: await clientIp(),
+        },
+      )
     ).id;
   } catch (e) {
     if (e instanceof OverlapError) return keep(fd, { error: e.message });
@@ -118,7 +128,9 @@ export async function updateBookingAction(_: FormState, fd: FormData): Promise<F
   }
   try {
     const changes = diffBooking(old, parsed.data);
-    await updateBooking(id, parsed.data, changes.length ? await buildLog("EDIT", old, actorLabel(session, actor), changes) : undefined);
+    // แอดมินแก้ชื่อกอง = ย้ายความเป็นเจ้าของไปกองนั้นด้วย (กองที่ login แก้ชื่อกองไม่ได้ จึงไม่เปลี่ยน)
+    const ownerId = session.role === "admin" ? await divisionIdByName(parsed.data.divisionName) : undefined;
+    await updateBooking(id, parsed.data, changes.length ? await buildLog("EDIT", old, actorLabel(session, actor), changes) : undefined, ownerId);
   } catch (e) {
     if (e instanceof OverlapError) return keep(fd, { error: e.message });
     return keep(fd, { error: e instanceof Error ? e.message : "เกิดข้อผิดพลาด" });

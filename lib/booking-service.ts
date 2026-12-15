@@ -57,7 +57,8 @@ export async function createBooking(input: BookingInput, divisionId: number | nu
   }
 }
 
-export async function updateBooking(id: number, input: BookingInput, log?: LogData) {
+// divisionId: undefined = ไม่เปลี่ยนเจ้าของ, null/ตัวเลข = ตั้งเจ้าของใหม่ (ใช้เมื่อแอดมินแก้)
+export async function updateBooking(id: number, input: BookingInput, log?: LogData, divisionId?: number | null) {
   // ตรวจห้องเฉพาะเมื่อย้ายห้อง: แก้รายละเอียดของการจองในห้องที่ปิดใช้งานแล้วต้องทำได้
   const current = await prisma.booking.findUnique({ where: { id }, select: { roomId: true } });
   if (!current || current.roomId !== input.roomId) await assertRoom(input.roomId);
@@ -75,6 +76,7 @@ export async function updateBooking(id: number, input: BookingInput, log?: LogDa
         title: input.title,
         startsAt,
         endsAt,
+        ...(divisionId !== undefined ? { divisionId } : {}),
       },
     });
     // แก้ไขกับ log สำเร็จหรือล้มเหลวพร้อมกัน
