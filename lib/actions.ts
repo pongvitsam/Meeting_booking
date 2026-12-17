@@ -129,7 +129,7 @@ export async function updateBookingAction(_: FormState, fd: FormData): Promise<F
   try {
     const changes = diffBooking(old, parsed.data);
     // แอดมินแก้ชื่อกอง = ย้ายความเป็นเจ้าของไปกองนั้นด้วย (กองที่ login แก้ชื่อกองไม่ได้ จึงไม่เปลี่ยน)
-    const ownerId = session.role === "admin" ? await divisionIdByName(parsed.data.divisionName) : undefined;
+    const ownerId = session.role === "admin" ? await divisionIdByName(parsed.data.divisionName) : old.divisionId === null ? session.divisionId : undefined;
     await updateBooking(id, parsed.data, changes.length ? await buildLog("EDIT", old, actorLabel(session, actor), changes) : undefined, ownerId);
   } catch (e) {
     if (e instanceof OverlapError) return keep(fd, { error: e.message });

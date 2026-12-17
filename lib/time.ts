@@ -5,7 +5,7 @@ export const TZ = "Asia/Bangkok";
 export const OPEN_HOUR = 7;
 export const CLOSE_HOUR = 20;
 export const SLOT_MINUTES = 15;
-export const MAX_DAYS_AHEAD = 60;
+export const MAX_DAYS_AHEAD = 365;
 
 /** "2026-11-09" + "09:30" (เวลาไทย) -> Date */
 export function bangkokToDate(date: string, time: string): Date {
