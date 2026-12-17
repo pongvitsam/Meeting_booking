@@ -1,6 +1,6 @@
 {
   "name": "meeting-booking",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +10,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
+    "test": "tsx --test \"tests/*.test.ts\" && npm run test:migrations",
     "test:concurrency": "tsx scripts/test-concurrency.ts",
     "test:migrations": "tsx scripts/test-migrations.ts",
     "mock:seed": "tsx scripts/seed-mock.ts",

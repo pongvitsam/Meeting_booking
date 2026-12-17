@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { canModify, getSession } from "@/lib/user-auth";
 import { toBookingDTO, type BookingDTO } from "@/lib/booking-dto";
+import { colorIndexOf, divisionColorMap, dotClass } from "@/lib/colors";
 import { bangkokToDate, toBangkokParts, todayBangkok } from "@/lib/time";
 import {
   addDaysYMD,
@@ -45,9 +46,11 @@ export default async function Home({
       })
     : [];
 
+  const divisions = await prisma.division.findMany({ orderBy: { id: "asc" }, select: { id: true, name: true } });
+  const colorMap = divisionColorMap(divisions);
   const byDay: Record<string, BookingDTO[]> = {};
   for (const b of bookings) {
-    const dto = toBookingDTO(b, room!.name, canModify(session, b));
+    const dto = toBookingDTO(b, room!.name, canModify(session, b), colorIndexOf(colorMap, b.divisionName));
     (byDay[dto.date] ??= []).push(dto);
   }
 
@@ -104,6 +107,17 @@ export default async function Home({
       <div className="min-h-0 flex-1">
         <MonthBoard weeks={weeks} today={today} byDay={byDay} canBook={!!room} initialId={initialId} />
       </div>
+
+      {divisions.length > 0 && (
+        <ul aria-label="สีตามกอง" className="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-600">
+          {divisions.map((d) => (
+            <li key={d.id} className="flex items-center gap-1.5">
+              <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${dotClass(colorMap[d.name])}`} />
+              {d.name}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="hidden shrink-0 text-center text-sm text-slate-500 sm:block">
         คลิกรายการจองเพื่อดูรายละเอียด · คลิกวันที่เพื่อดูตารางเวลาและเลือกช่วงเวลาที่ต้องการจอง

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { canModify, getSession } from "@/lib/user-auth";
 import { toBookingDTO } from "@/lib/booking-dto";
+import { colorIndexOf, divisionColorMap } from "@/lib/colors";
 import type { DayBlock } from "../../components/day-blocks";
 import DayBoard from "../../components/day-board";
 import {
@@ -47,6 +48,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
   const rows = Array.from({ length: (close - open) / SLOT }, (_, i) => open + i * SLOT);
   const m = monthOf(date);
 
+  const colorMap = divisionColorMap(await prisma.division.findMany({ select: { id: true, name: true } }));
   const blocks: DayBlock[] = [];
   for (const b of bookings) {
     const s0 = Math.max(open, minutesOfDay(toBangkokParts(b.startsAt).time));
@@ -54,7 +56,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
     const e0 = Math.min(close, eParts.date > date ? close : minutesOfDay(eParts.time));
     if (e0 <= s0) continue;
     blocks.push({
-      booking: toBookingDTO(b, room!.name, canModify(session, b)),
+      booking: toBookingDTO(b, room!.name, canModify(session, b), colorIndexOf(colorMap, b.divisionName)),
       top: ((s0 - open) / SLOT) * ROW_PX + 2,
       height: ((e0 - s0) / SLOT) * ROW_PX - 4,
     });

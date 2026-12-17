@@ -23,6 +23,10 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run lint
       - run: npm run build
+      - name: ชุดทดสอบทั้งหมด (กติกา สิทธิ์ สี กันจองซ้อน migration และเว็บที่ build แล้ว)
+        run: npm test
+        env:
+          REQUIRE_BUILD: "1"
       - name: Migrations และ trigger กันจองซ้อน
         run: npm run test:migrations
       - name: จองพร้อมกัน 10 ครั้ง ต้องสำเร็จ 1

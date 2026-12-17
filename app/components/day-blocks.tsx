@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { BookingDTO } from "@/lib/booking-dto";
-import { BLOCK } from "@/lib/colors";
+import { blockClass } from "@/lib/colors";
 import BookingDrawer from "./booking-drawer";
 
 export type DayBlock = { booking: BookingDTO; top: number; height: number };
@@ -19,7 +19,7 @@ export default function DayBlocks({ blocks }: { blocks: DayBlock[] }) {
           key={b.id}
           type="button"
           onClick={() => setSelectedId(b.id)}
-          className={`absolute right-2 left-[4.5rem] z-10 overflow-hidden rounded-xl border-l-4 px-3 py-1.5 text-left shadow-sm transition hover:shadow-md sm:left-[5.5rem] ${BLOCK[b.id % BLOCK.length]} ${
+          className={`absolute right-2 left-[4.5rem] z-10 overflow-hidden rounded-xl border-l-4 px-3 py-1.5 text-left shadow-sm transition hover:shadow-md sm:left-[5.5rem] ${blockClass(b.colorIdx)} ${
             selectedId === b.id ? "ring-2 ring-indigo-500" : ""
           }`}
           style={{ top, height }}

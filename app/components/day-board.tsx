@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { BLOCK } from "@/lib/colors";
+import { blockClass } from "@/lib/colors";
 import DayBlocks, { type DayBlock } from "./day-blocks";
 
 // ตารางรายวัน + แถบสีรายการจองทั้งหมดของวัน
@@ -45,7 +45,7 @@ export default function DayBoard({
                   type="button"
                   onClick={() => setFilterId(on ? null : b.id)}
                   aria-pressed={on}
-                  className={`flex items-center gap-3 rounded-lg border-l-4 px-3 py-1.5 text-left text-sm transition ${BLOCK[b.id % BLOCK.length]} ${
+                  className={`flex items-center gap-3 rounded-lg border-l-4 px-3 py-1.5 text-left text-sm transition ${blockClass(b.colorIdx)} ${
                     on ? "ring-2 ring-slate-700" : active !== null ? "opacity-50 hover:opacity-90" : "hover:brightness-95"
                   }`}
                 >

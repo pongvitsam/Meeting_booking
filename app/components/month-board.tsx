@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { THAI_DAYS_SHORT, type GridDay } from "@/lib/thai";
 import type { BookingDTO } from "@/lib/booking-dto";
-import { CHIP } from "@/lib/colors";
+import { chipClass } from "@/lib/colors";
 import BookingDrawer from "./booking-drawer";
 
 const MAX_CHIPS = 3;
@@ -101,8 +101,8 @@ export default function MonthBoard({
                         key={b.id}
                         type="button"
                         onClick={() => setSelectedId(b.id)}
-                        title={`${b.start}–${b.end} ${b.title} (${b.bookerName})`}
-                        className={`cal-chip pointer-events-auto relative z-10 w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition ${CHIP[b.id % CHIP.length]} ${
+                        title={`${b.start}–${b.end} ${b.title} (${b.bookerName}${b.divisionName ? ` · ${b.divisionName}` : ""})`}
+                        className={`cal-chip pointer-events-auto relative z-10 w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium transition ${chipClass(b.colorIdx)} ${
                           selectedId === b.id ? "ring-2 ring-indigo-500" : ""
                         }`}
                       >

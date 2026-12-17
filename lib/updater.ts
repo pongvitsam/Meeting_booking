@@ -56,8 +56,27 @@ const REL_TTL = 5 * 60 * 1000;
 
 async function fetchReleases(): Promise<Releases> {
   if (relCache && Date.now() - relCache.at < REL_TTL) return relCache.data;
-  const fail = (error: string): Releases =>
-    relCache ? { ...relCache.data, error: null } : { versions: [], latest: null, error };
+  // เรียก API ไม่ได้ (เช่นโดนจำกัดโควตา): ถามหน้า /releases/latest ของ github.com แทน (ไม่นับโควตา API) แล้วรวมกับผลเดิม
+  // ถ้าได้เวอร์ชันล่าสุดจากทางนี้ ไม่แสดง error เพราะข้อมูลล่าสุดถูกต้องแล้ว
+  const fail = async (error: string): Promise<Releases> => {
+    const base: Releases = relCache ? relCache.data : { versions: [], latest: null, error: null };
+    try {
+      const res = await fetch(`https://github.com/${REPO}/releases/latest`, {
+        method: "HEAD",
+        redirect: "manual",
+        headers: { "User-Agent": "meeting-booking-updater" },
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      });
+      const v = /\/tag\/v?(\d+\.\d+\.\d+)$/.exec(res.headers.get("location") ?? "")?.[1];
+      if (v) {
+        const data: Releases = { versions: base.versions.includes(v) ? base.versions : [v, ...base.versions], latest: v, error: null };
+        relCache = { at: Date.now(), data };
+        return data;
+      }
+    } catch {}
+    return { ...base, error: relCache ? `${error} (แสดงข้อมูลที่จำไว้ ซึ่งอาจไม่ใช่ล่าสุด)` : error };
+  };
   try {
     const headers: Record<string, string> = { "User-Agent": "meeting-booking-updater", Accept: "application/vnd.github+json" };
     const token = (await readFile(path.join(ROOT, "update.token"), "utf8").catch(() => "")).replace(/\uFEFF/g, "").trim();
@@ -69,8 +88,8 @@ async function fetchReleases(): Promise<Releases> {
     });
     if (res.status === 404) return { versions: [], latest: null, error: "ยังไม่มี Release บน GitHub" };
     if (res.status === 403 || res.status === 429)
-      return fail(`GitHub ตอบ ${res.status} (เรียกถี่เกินโควตา ลองใหม่ภายใน 1 ชั่วโมง หรือใส่ token ในไฟล์ update.token)`);
-    if (!res.ok) return fail(`GitHub ตอบ ${res.status}`);
+      return await fail(`GitHub ตอบ ${res.status} (เรียกถี่เกินโควตา ลองใหม่ภายใน 1 ชั่วโมง หรือใส่ token ในไฟล์ update.token)`);
+    if (!res.ok) return await fail(`GitHub ตอบ ${res.status}`);
     const list = (await res.json()) as { tag_name?: string; draft?: boolean; prerelease?: boolean; assets?: { name?: string }[] }[];
     const ok = list
       .filter((r) => !r.draft && r.assets?.some((a) => a.name === "release.zip"))
@@ -80,7 +99,7 @@ async function fetchReleases(): Promise<Releases> {
     relCache = { at: Date.now(), data };
     return data;
   } catch {
-    return fail("เชื่อมต่อ GitHub ไม่ได้");
+    return await fail("เชื่อมต่อ GitHub ไม่ได้");
   }
 }
 

@@ -14,6 +14,7 @@ export type BookingDTO = {
   dept: string;
   divisionName: string;
   phone: string;
+  colorIdx: number; // ลำดับสีของกอง (-1 = ไม่มีกอง/สีเทา)
   canEdit: boolean; // ผู้ใช้ปัจจุบันแก้ไข/ยกเลิกได้ (แอดมิน หรือการจองของกองตัวเอง)
 };
 
@@ -29,7 +30,7 @@ type BookingRow = {
   divisionId: number | null;
 };
 
-export function toBookingDTO(b: BookingRow, roomName: string, canEdit: boolean): BookingDTO {
+export function toBookingDTO(b: BookingRow, roomName: string, canEdit: boolean, colorIdx = -1): BookingDTO {
   const { date } = toBangkokParts(b.startsAt);
   return {
     id: b.id,
@@ -43,6 +44,7 @@ export function toBookingDTO(b: BookingRow, roomName: string, canEdit: boolean):
     dept: b.dept,
     divisionName: b.divisionName,
     phone: b.phone,
+    colorIdx,
     canEdit,
   };
 }

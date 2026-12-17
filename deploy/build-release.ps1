@@ -22,6 +22,11 @@ Run "npm ci"
 Run "npx prisma generate"
 Run "npm run build"
 
+# ด่านทดสอบ: คุณสมบัติเดิมต้องใช้ได้ครบ (กติกาจอง สิทธิ์ สีตามกอง กันจองซ้อน migration และเว็บที่ build แล้ว) ไม่ผ่านจะไม่สร้าง release
+$env:REQUIRE_BUILD = "1"
+Run "npm test"
+Remove-Item Env:REQUIRE_BUILD
+
 $out = Join-Path (Get-Location) "release"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 Copy-Item -Recurse .next\standalone $out
